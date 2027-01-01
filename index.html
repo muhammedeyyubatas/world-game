@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta property="og:title" content="♟️ WorldGame — Canlı Maç Daveti" />
+<meta property="og:description" content="Linke tıkla ve oda kodu girmeden doğrudan Koridor, Satranç veya Türk Daması masasına katıl!" />
+<meta property="og:type" content="website" />
+<title>WorldGame — Canlı Masa (Koridor, Satranç & Dama)</title>
+<style>
+  :root {
+    --bg1:#f6f3ec; --bg2:#ebe5d9; --card:#ffffff; --cardElev:#f9f6f0; --border:#ddd5c7;
+    --text:#1f2421; --muted:#636b66; --accent:#d4653e; --onAccent:#ffffff; --pine:#2b6a68;
+    --inputBg:#f6f3ec; --pillBg:rgba(0,0,0,0.04); --btnSecBg:rgba(0,0,0,0.05);
+    --frame:#dcd4c6; --groove:#cfc6b6; --tLight:#ffffff; --tDark:#f2ece2;
+    --p1:#d4653e; --p2:#2b6a68; --wall:#39403c; --valid:#2e9e72; --last:#d4653e; --err:#d93b4b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:linear-gradient(160deg,var(--bg1),var(--bg2)); color:var(--text);
+    min-height:100dvh; display:flex; justify-content:center; padding:12px;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  .app { width:100%; max-width:980px; display:flex; flex-direction:column; gap:12px; }
+  .topbar {
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    background:var(--card); border:1px solid var(--border); border-radius:18px; padding:10px 14px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.06);
+  }
+  .badge {
+    font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px;
+    background:var(--pillBg); border:1px solid var(--border); color:var(--text);
+  }
+  .badge.live { background:#1e7e56; border-color:transparent; color:#fff; }
+  .card {
+    background:var(--card); border:1px solid var(--border); border-radius:20px; padding:18px;
+    box-shadow:0 10px 28px rgba(0,0,0,0.08);
+  }
+  .layout { display:flex; flex-direction:column; gap:12px; }
+  @media (min-width:780px) { .layout { flex-direction:row; align-items:flex-start; } .board-col{flex:1.15;} .side-col{flex:0.85;} }
+  input[type=text] {
+    width:100%; padding:14px; border-radius:14px; border:1.5px solid var(--border);
+    background:var(--inputBg); color:var(--text); font-size:16px; margin-bottom:12px;
+  }
+  button {
+    font:inherit; font-weight:700; border:none; border-radius:14px; cursor:pointer;
+    min-height:48px; padding:10px 16px; transition: opacity 0.15s ease, transform 0.1s ease;
+  }
+  button:active:not(:disabled) { transform: scale(0.985); }
+  button:disabled { opacity:0.45; cursor:not-allowed; }
+  .btn-primary { background:var(--accent); color:var(--onAccent); width:100%; font-size:16px; }
+  .btn-secondary { background:var(--btnSecBg); color:var(--text); border:1px solid var(--border); }
+  .btn-danger { background:transparent; color:var(--err); border:1.5px solid var(--err); width:100%; margin-top:8px; }
+  .game-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+  .tab-btn { background:var(--btnSecBg); color:var(--text); border:1.5px solid var(--border); }
+  .tab-btn.active { background:var(--accent); color:var(--onAccent); border-color:var(--accent); }
+  .board-wrap {
+    position:relative; width:100%; max-width:560px; margin:0 auto; aspect-ratio:1/1;
+    border-radius:20px; overflow:hidden; background:var(--frame);
+    box-shadow:0 10px 28px rgba(0,0,0,0.14);
+  }
+  canvas { width:100%; height:100%; display:block; }
+  .float-layer { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .float-emoji {
+    position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+    background:rgba(20,24,22,0.84); color:#fff; padding:6px 14px; border-radius:999px;
+    font-size:16px; font-weight:700; animation:floatUp 2.4s ease-out forwards; white-space:nowrap;
+  }
+  @keyframes floatUp {
+    0% { opacity:0; transform:translate(-50%, 10px) scale(0.8); }
+    15% { opacity:1; transform:translate(-50%, -12px) scale(1.05); }
+    80% { opacity:1; transform:translate(-50%, -88px) scale(1); }
+    100% { opacity:0; transform:translate(-50%, -125px) scale(0.95); }
+  }
+  .player-pill {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:10px 12px; border-radius:14px; background:var(--pillBg); border:1.5px solid var(--border);
+  }
+  .player-pill.active { border-color:var(--accent); background:var(--cardElev); }
+  .clock { font-family:ui-monospace,Menlo,monospace; font-weight:800; font-size:18px; }
+  .controls-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:10px; }
+  .ctrl-btn { background:var(--btnSecBg); color:var(--text); border:1.5px solid var(--border); }
+  .ctrl-btn.selected { background:var(--accent); color:var(--onAccent); border-color:var(--accent); }
+  .emoji-bar { display:flex; gap:6px; margin-top:10px; }
+  .emoji-btn { flex:1; font-size:20px; background:var(--btnSecBg); border:1px solid var(--border); padding:6px; }
+  .hidden { display:none !important; }
+  .banner {
+    padding:10px 12px; border-radius:12px; font-size:13px; margin-top:8px;
+    background:rgba(217,59,75,0.12); border:1px solid rgba(217,59,75,0.45); color:var(--err); display:none;
+  }
+  .modal-backdrop {
+    position:fixed; inset:0; background:rgba(0,0,0,0.55); display:flex; align-items:center;
+    justify-content:center; padding:16px; z-index:99;
+  }
+  .modal-card {
+    background:var(--card); border:1px solid var(--border); border-radius:20px; padding:20px;
+    max-width:360px; width:100%; text-align:center;
+  }
+  .promo-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin:14px 0; }
+  .promo-btn {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    background:var(--cardElev); border:1.5px solid var(--border); color:var(--text); padding:10px 4px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div style="font-weight:800;font-size:18px;display:flex;align-items:center;gap:8px;">
+      <span id="brandTitle">♟️ WorldGame</span>
+      <span class="badge" id="gameBadge">Koridor</span>
+      <span class="badge" id="roomLabel">Oda</span>
+    </div>
+    <div style="display:flex;gap:6px;">
+      <span class="badge" id="roleBadge">Hazırlanıyor</span>
+      <span class="badge live" id="specBadge">👁 0</span>
+    </div>
+  </div>
+
+  <div id="joinView" class="card" style="max-width:440px;margin:20px auto;text-align:center;width:100%;">
+    <div id="gameTabs" class="game-tabs">
+      <button class="tab-btn active" id="tabKoridor" type="button">🧱 Koridor</button>
+      <button class="tab-btn" id="tabChess" type="button">♞ Satranç</button>
+      <button class="tab-btn" id="tabDama" type="button">🔴 Dama</button>
+    </div>
+    <h2 id="joinTitle" style="margin-top:0;">Masaya Katıl</h2>
+    <p id="joinSubtitle" style="color:var(--muted);font-size:14px;">Adını yaz ve tek tıkla odaya katıl (oyun başladıysa canlı izleyici olursun).</p>
+    <p id="autoJoinStatus" class="hidden" style="color:var(--accent);font-weight:700;font-size:14px;margin:10px 0;"></p>
+    <input type="text" id="nameInput" maxlength="24" placeholder="Oyundaki adın (isteğe bağlı)" />
+    <input type="text" id="roomInput" maxlength="10" placeholder="Oda Kodu (örn. K7M9XP)" />
+    <button class="btn-primary" id="joinBtn">Tek Tıkla Oyuna Katıl (Google)</button>
+    <div id="joinErr" class="banner"></div>
+  </div>
+
+  <div id="lobbyView" class="card hidden" style="max-width:520px;margin:16px auto;width:100%;">
+    <h2 id="lobbyTitle" style="margin:0 0 12px;">Bekleme Odası</h2>
+    <button class="btn-primary" id="readyBtn" style="margin-bottom:12px;">Hazırım! Oyunu Başlat</button>
+    <p id="lobbyInfo" style="color:var(--muted);line-height:1.5;margin:0;"></p>
+  </div>
+
+  <div id="gameView" class="layout hidden">
+    <div class="board-col">
+      <div class="board-wrap">
+        <canvas id="boardCanvas" width="720" height="720"></canvas>
+        <div class="float-layer" id="floatLayer"></div>
+      </div>
+      <div id="gameErr" class="banner"></div>
+    </div>
+    <div class="side-col">
+      <div class="card">
+        <div id="winBox" class="hidden" style="text-align:center;margin-bottom:12px;">
+          <h3 id="winTitle" style="margin:0 0 4px;"></h3>
+          <p id="winSub" style="color:var(--muted);font-size:13px;margin:0 0 10px;"></p>
+          <button class="btn-primary" id="rematchBtn">🔄 Tekrar Oyna (Rövanş)</button>
+          <p id="rematchHint" style="color:var(--muted);font-size:12px;margin:6px 0 0;"></p>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="player-pill" id="p1Card">
+            <div>
+              <div id="p1Name" style="font-weight:700;">Oyuncu 1</div>
+              <div id="p1Sub" style="font-size:12px;color:var(--muted);"></div>
+            </div>
+            <span class="clock" id="p1Clock">05:00</span>
+          </div>
+          <div class="player-pill" id="p2Card">
+            <div>
+              <div id="p2Name" style="font-weight:700;">Oyuncu 2</div>
+              <div id="p2Sub" style="font-size:12px;color:var(--muted);"></div>
+            </div>
+            <span class="clock" id="p2Clock">05:00</span>
+          </div>
+        </div>
+        <div id="turnTxt" style="text-align:center;margin:10px 0;font-weight:700;color:var(--accent);"></div>
+        <div id="controlsBox" class="hidden">
+          <div class="controls-grid">
+            <button class="ctrl-btn selected" id="mPawn">♟️ Piyon</button>
+            <button class="ctrl-btn" id="mH">➖ Yatay</button>
+            <button class="ctrl-btn" id="mV">❙ Dikey</button>
+          </div>
+          <div id="confirmRow" class="hidden" style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn-primary" id="confirmWall" style="flex:1;">Engeli Yerleştir</button>
+            <button class="btn-secondary" id="cancelWall">İptal</button>
+          </div>
+        </div>
+        <div class="emoji-bar" id="emojiBar">
+          <button class="emoji-btn" data-e="🔥">🔥</button>
+          <button class="emoji-btn" data-e="👏">👏</button>
+          <button class="emoji-btn" data-e="😮">😮</button>
+          <button class="emoji-btn" data-e="🤔">🤔</button>
+          <button class="emoji-btn" data-e="😂">😂</button>
+          <button class="emoji-btn" data-e="🏆">🏆</button>
+        </div>
+        <button class="btn-danger hidden" id="resignBtn">🏳️ Oyundan Çekil</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="promoModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <h3 style="margin:0 0 6px;">Terfi Taşı Seç</h3>
+    <p style="margin:0;color:var(--muted);font-size:13px;">Piyonun hangi taşa dönüşsün?</p>
+    <div class="promo-grid">
+      <button class="promo-btn" data-promo="Q"><span style="font-size:28px;">♕</span><span style="font-size:12px;">Vezir</span></button>
+      <button class="promo-btn" data-promo="R"><span style="font-size:28px;">♖</span><span style="font-size:12px;">Kale</span></button>
+      <button class="promo-btn" data-promo="B"><span style="font-size:28px;">♗</span><span style="font-size:12px;">Fil</span></button>
+      <button class="promo-btn" data-promo="N"><span style="font-size:28px;">♘</span><span style="font-size:12px;">At</span></button>
+    </div>
+    <button class="btn-secondary" id="cancelPromoBtn" style="width:100%;">İptal</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  import { getFirestore, doc, getDoc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+  const FIREBASE_WEB_CONFIG = {
+    apiKey: "AIzaSyDwy0uHHb-1NqAjKsrDCwowIsYVuAxcuiM",
+    authDomain: "gen-lang-client-0758825257.firebaseapp.com",
+    projectId: "gen-lang-client-0758825257",
+    storageBucket: "gen-lang-client-0758825257.firebasestorage.app",
+    messagingSenderId: "638212492006"
+  };
+  const DATABASE_ID = "ai-studio-android-koridor-6160aa84-9ad9-4682-9cf3-9f01b131b717";
+  const CHESS_INITIAL = "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR";
+  const DAMA_INITIAL = "........bbbbbbbbbbbbbbbb................wwwwwwwwwwwwwwww........";
+
+  const params = new URLSearchParams(location.search);
+  const initialRoom = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+  const gameParam = (params.get("game") || "").trim().toLowerCase();
+  let activeGame = (gameParam === "chess" || gameParam === "satranc")
+    ? "chess"
+    : ((gameParam === "dama" || gameParam === "checkers") ? "dama" : "koridor");
+
+  const roomInputEl = document.getElementById("roomInput");
+  const nameInputEl = document.getElementById("nameInput");
+  const autoJoinStatusEl = document.getElementById("autoJoinStatus");
+  const gameTabsEl = document.getElementById("gameTabs");
+  const tabKoridorEl = document.getElementById("tabKoridor");
+  const tabChessEl = document.getElementById("tabChess");
+  const tabDamaEl = document.getElementById("tabDama");
+
+  function gameLabelTr(g) {
+    return g === "chess" ? "Satranç" : (g === "dama" ? "Türk Daması" : "Koridor");
+  }
+
+  function syncGameSelectionUi() {
+    const label = gameLabelTr(activeGame);
+    document.getElementById("gameBadge").textContent = label;
+    tabKoridorEl.classList.toggle("active", activeGame === "koridor");
+    tabChessEl.classList.toggle("active", activeGame === "chess");
+    tabDamaEl.classList.toggle("active", activeGame === "dama");
+    if (initialRoom.length >= 4) {
+      document.getElementById("joinTitle").textContent = label + " Maçına Davetlisin!";
+      document.getElementById("joinSubtitle").textContent = "Oda otomatik seçildi. Tek tıkla doğrudan masaya katıl!";
+    } else {
+      document.getElementById("joinTitle").textContent = label + " Masasına Katıl";
+      roomInputEl.placeholder = activeGame === "chess"
+        ? "Satranç Oda Kodu (örn. S4K8NP)"
+        : (activeGame === "dama" ? "Dama Oda Kodu (örn. D4K8NP)" : "Koridor Oda Kodu (örn. K7M9XP)");
+    }
+    document.title = `WorldGame — ${label} Canlı Masa`;
+  }
+
+  tabKoridorEl.onclick = () => { activeGame = "koridor"; syncGameSelectionUi(); };
+  tabChessEl.onclick = () => { activeGame = "chess"; syncGameSelectionUi(); };
+  tabDamaEl.onclick = () => { activeGame = "dama"; syncGameSelectionUi(); };
+
+  roomInputEl.value = initialRoom;
+  if (initialRoom.length >= 4) {
+    document.getElementById("roomLabel").textContent = "Oda: " + initialRoom;
+    roomInputEl.classList.add("hidden");
+    gameTabsEl.classList.add("hidden");
+    autoJoinStatusEl.textContent = "⏳ Oturum kontrol ediliyor...";
+    autoJoinStatusEl.classList.remove("hidden");
+  }
+  syncGameSelectionUi();
+
+  const savedName = localStorage.getItem("koridor_cloud_name") || "";
+  if (savedName) nameInputEl.value = savedName;
+
+  const app = initializeApp(FIREBASE_WEB_CONFIG);
+  const auth = getAuth(app);
+  const db = getFirestore(app, DATABASE_ID);
+
+  let myUid = "";
+  let myName = savedName;
+  let roomCode = initialRoom;
+  let roomState = null;
+  let koridorMode = "PAWN";
+  let pendingWall = null;
+  let chessSelected = null; // {r, c}
+  let chessLegalForSel = [];
+  let pendingPromoMoves = [];
+  let damaAllLegal = [];
+  let damaSelected = null; // {r, c}
+  let damaLegalTargets = []; // [{r, c}]
+  let damaForcedSources = []; // [{r, c}]
+  let damaMandatoryCapCount = 0;
+  let damaChainBoard = null;
+  let damaChainStepIdx = 0;
+  let damaChainCandidates = [];
+  let lastSeenReactionId = 0;
+  let unsubscribeRoom = null;
+  let timeoutSentForMove = -1;
+
+  const THEMES = {
+    MINIMAL_NORDIC: {
+      bg1:"#f6f3ec", bg2:"#ebe5d9", card:"#ffffff", cardElev:"#f9f6f0", border:"#ddd5c7",
+      text:"#1f2421", muted:"#636b66", accent:"#d4653e", onAccent:"#ffffff",
+      inputBg:"#f6f3ec", pillBg:"rgba(0,0,0,0.04)", btnSecBg:"rgba(0,0,0,0.05)",
+      frame:"#dcd4c6", groove:"#cfc6b6", tLight:"#ffffff", tDark:"#f2ece2",
+      p1:"#d4653e", p2:"#2b6a68", wall:"#39403c", valid:"#2e9e72", err:"#d93b4b",
+      cLight:"#fbf8f1", cDark:"#cbbba4", cSel:"rgba(212,101,62,0.42)", cLast:"rgba(212,101,62,0.26)",
+      cCheck:"rgba(217,59,75,0.8)", cWFill:"#ffffff", cWStroke:"#3c352e", cBFill:"#233330", cBStroke:"#f6f1e7"
+    },
+    CLASSIC_WOOD: {
+      bg1:"#24160e", bg2:"#150c07", card:"#2e1d13", cardElev:"#3a2518", border:"#5a3b26",
+      text:"#faf1e4", muted:"#cbb49a", accent:"#e5a447", onAccent:"#24150a",
+      inputBg:"rgba(0,0,0,0.24)", pillBg:"rgba(0,0,0,0.22)", btnSecBg:"rgba(255,255,255,0.08)",
+      frame:"#3e2414", groove:"#2a170c", tLight:"#eed8b5", tDark:"#dfc194",
+      p1:"#f8f0e3", p2:"#c84b31", wall:"#d9943b", valid:"#2d9c6a", err:"#e84855",
+      cLight:"#f0d9b5", cDark:"#b58863", cSel:"rgba(246,201,78,0.5)", cLast:"rgba(229,164,71,0.34)",
+      cCheck:"rgba(232,59,72,0.8)", cWFill:"#fffbf4", cWStroke:"#473020", cBFill:"#231812", cBStroke:"#e7d0b0"
+    },
+    MARBLE_NIGHT: {
+      bg1:"#0e1320", bg2:"#070a12", card:"#161d2f", cardElev:"#1e273e", border:"#2f3d5e",
+      text:"#f2f5fc", muted:"#9aa8c7", accent:"#e8c167", onAccent:"#121622",
+      inputBg:"rgba(0,0,0,0.28)", pillBg:"rgba(0,0,0,0.24)", btnSecBg:"rgba(255,255,255,0.08)",
+      frame:"#101625", groove:"#0b101c", tLight:"#27334d", tDark:"#1e283e",
+      p1:"#ebc56a", p2:"#45d0e6", wall:"#d4ac54", valid:"#56e39f", err:"#ff5a6e",
+      cLight:"#3d4f75", cDark:"#222e48", cSel:"rgba(99,217,247,0.44)", cLast:"rgba(232,193,103,0.3)",
+      cCheck:"rgba(255,76,101,0.8)", cWFill:"#f5e6c4", cWStroke:"#261f10", cBFill:"#101726", cBStroke:"#7ae5f5"
+    }
+  };
+
+  function applyThemeVars(themeKey) {
+    const t = THEMES[themeKey] || THEMES.MINIMAL_NORDIC;
+    const root = document.documentElement.style;
+    for (const k of ["bg1","bg2","card","cardElev","border","text","muted","accent","onAccent","inputBg","pillBg","btnSecBg","frame","groove","tLight","tDark","p1","p2","wall","valid","err"]) {
+      root.setProperty("--" + k, t[k]);
+    }
+    return t;
+  }
+
+  function collectionName() {
+    if (activeGame === "chess") return "chess_rooms";
+    if (activeGame === "dama") return "dama_rooms";
+    return "rooms";
+  }
+
+  function showErr(id, msg) {
+    const el = document.getElementById(id);
+    el.textContent = msg; el.style.display = "block";
+    setTimeout(() => el.style.display = "none", 3200);
+  }
+
+  function spawnReaction(emoji, sender) {
+    const div = document.createElement("div");
+    div.className = "float-emoji";
+    div.textContent = emoji + " " + (sender || "");
+    div.style.left = (25 + Math.random() * 50) + "%";
+    document.getElementById("floatLayer").appendChild(div);
+    setTimeout(() => div.remove(), 2500);
+  }
+
+  function myPlayerNum() {
+    if (!roomState) return 0;
+    if (roomState.hostId === myUid) return 1;
+    if (roomState.guestId === myUid) return 2;
+    return 0;
+  }
+
+  function myChessColor() {
+    const num = myPlayerNum();
+    if (!num || !roomState) return null;
+    if (num === 1) return roomState.hostIsWhite ? "W" : "B";
+    return roomState.hostIsWhite ? "B" : "W";
+  }
+
+  // ==================== KORIDOR ENGINE ====================
+  function parseWalls(arr) { return (arr || []).map(s => { const p = s.split(":"); return { o:p[0], r:+p[1], c:+p[2] }; }); }
+  function isBlocked(r1,c1,r2,c2,walls) {
+    if (r2<0||r2>8||c2<0||c2>8) return true;
+    const dr=r2-r1, dc=c2-c1;
+    if (Math.abs(dr)+Math.abs(dc)!==1) return true;
+    if (dr===-1) return walls.some(w=>w.o==="H"&&w.r===r1-1&&(w.c===c1||w.c===c1-1));
+    if (dr===1) return walls.some(w=>w.o==="H"&&w.r===r1&&(w.c===c1||w.c===c1-1));
+    if (dc===-1) return walls.some(w=>w.o==="V"&&w.c===c1-1&&(w.r===r1||w.r===r1-1));
+    return walls.some(w=>w.o==="V"&&w.c===c1&&(w.r===r1||w.r===r1-1));
+  }
+  function getValidPawnMoves(st, player) {
+    const walls = parseWalls(st.walls);
+    const my = player===1 ? { r:st.p1Row, c:st.p1Col } : { r:st.p2Row, c:st.p2Col };
+    const op = player===1 ? { r:st.p2Row, c:st.p2Col } : { r:st.p1Row, c:st.p1Col };
+    const out = [];
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const nr = my.r + dr, nc = my.c + dc;
+      if (isBlocked(my.r, my.c, nr, nc, walls)) continue;
+      if (nr === op.r && nc === op.c) {
+        const jr = nr + dr, jc = nc + dc;
+        if (!isBlocked(nr, nc, jr, jc, walls)) out.push({ r:jr, c:jc });
+        else {
+          const sides = dr !== 0 ? [[0,-1],[0,1]] : [[-1,0],[1,0]];
+          for (const [sdr, sdc] of sides) {
+            if (!isBlocked(nr, nc, nr+sdr, nc+sdc, walls)) out.push({ r:nr+sdr, c:nc+sdc });
+          }
+        }
+      } else out.push({ r:nr, c:nc });
+    }
+    return out;
+  }
+  function hasPath(sr,sc,goal,walls) {
+    if (sr===goal) return true;
+    const vis=Array.from({length:9},()=>Array(9).fill(false)); const q=[[sr,sc]]; vis[sr][sc]=true;
+    while(q.length){
+      const [r,c]=q.shift();
+      for(const [dr,dc] of [[-1,0],[1,0],[0,-1],[0,1]]){
+        const nr=r+dr, nc=c+dc;
+        if(nr>=0&&nr<9&&nc>=0&&nc<9&&!vis[nr][nc]&&!isBlocked(r,c,nr,nc,walls)){
+          if(nr===goal) return true; vis[nr][nc]=true; q.push([nr,nc]);
+        }
+      }
+    }
+    return false;
+  }
+  function validateWall(st, player, wall) {
+    const left = player === 1 ? st.p1WallsLeft : st.p2WallsLeft;
+    if (left <= 0) return { ok:false, msg:"Kalan engelin kalmadı!" };
+    const walls = parseWalls(st.walls);
+    for (const w of walls) {
+      if (w.r === wall.r && w.c === wall.c) return { ok:false, msg:"Bu konumda zaten engel var." };
+      if (w.o === wall.o) {
+        if (wall.o === "H" && w.r === wall.r && Math.abs(w.c - wall.c) === 1) return { ok:false, msg:"Engel çakışıyor." };
+        if (wall.o === "V" && w.c === wall.c && Math.abs(w.r - wall.r) === 1) return { ok:false, msg:"Engel çakışıyor." };
+      }
+    }
+    const nextWalls = walls.concat([wall]);
+    if (!hasPath(st.p1Row, st.p1Col, 0, nextWalls) || !hasPath(st.p2Row, st.p2Col, 8, nextWalls)) {
+      return { ok:false, msg:"Bu engel bir oyuncunun yolunu tamamen kapatıyor!" };
+    }
+    return { ok:true, msg:"" };
+  }
+
+  // ==================== CHESS ENGINE ====================
+  const KNIGHT_D = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+  const KING_D = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+  const ROOK_D = [[-1,0],[1,0],[0,-1],[0,1]];
+  const BISHOP_D = [[-1,-1],[-1,1],[1,-1],[1,1]];
+
+  function pieceColor(ch) {
+    if (!ch || ch === ".") return null;
+    return ch === ch.toUpperCase() ? "W" : "B";
+  }
+  function sqToAlg(r, c) { return String.fromCharCode(97 + c) + (8 - r); }
+  function algToSq(s) {
+    if (!s || s.length !== 2) return null;
+    const c = s.charCodeAt(0) - 97, r = 8 - parseInt(s[1], 10);
+    return (r>=0&&r<8&&c>=0&&c<8) ? { r, c } : null;
+  }
+  function findKing(board, col) {
+    const idx = board.indexOf(col === "W" ? "K" : "k");
+    return idx < 0 ? null : { r: Math.floor(idx / 8), c: idx % 8 };
+  }
+  function isSqAttacked(board, r, c, byCol) {
+    const pRow = byCol === "W" ? r + 1 : r - 1;
+    const pCh = byCol === "W" ? "P" : "p";
+    if (pRow >= 0 && pRow < 8) {
+      if (c > 0 && board[pRow*8 + c - 1] === pCh) return true;
+      if (c < 7 && board[pRow*8 + c + 1] === pCh) return true;
+    }
+    const nCh = byCol === "W" ? "N" : "n";
+    for (const [dr,dc] of KNIGHT_D) {
+      const nr=r+dr, nc=c+dc;
+      if (nr>=0&&nr<8&&nc>=0&&nc<8&&board[nr*8+nc]===nCh) return true;
+    }
+    const kCh = byCol === "W" ? "K" : "k";
+    for (const [dr,dc] of KING_D) {
+      const nr=r+dr, nc=c+dc;
+      if (nr>=0&&nr<8&&nc>=0&&nc<8&&board[nr*8+nc]===kCh) return true;
+    }
+    const rCh = byCol === "W" ? "R" : "r", qCh = byCol === "W" ? "Q" : "q", bCh = byCol === "W" ? "B" : "b";
+    for (const [dr,dc] of ROOK_D) {
+      let nr=r+dr, nc=c+dc;
+      while (nr>=0&&nr<8&&nc>=0&&nc<8) {
+        const ch = board[nr*8+nc];
+        if (ch !== ".") { if (ch===rCh||ch===qCh) return true; break; }
+        nr+=dr; nc+=dc;
+      }
+    }
+    for (const [dr,dc] of BISHOP_D) {
+      let nr=r+dr, nc=c+dc;
+      while (nr>=0&&nr<8&&nc>=0&&nc<8) {
+        const ch = board[nr*8+nc];
+        if (ch !== ".") { if (ch===bCh||ch===qCh) return true; break; }
+        nr+=dr; nc+=dc;
+      }
+    }
+    return false;
+  }
+  function isInCheck(board, col) {
+    const k = findKing(board, col);
+    return k ? isSqAttacked(board, k.r, k.c, col === "W" ? "B" : "W") : false;
+  }
+  function applyChessBoard(board, m, epAlg) {
+    const arr = board.split("");
+    const fi = m.fr*8 + m.fc, ti = m.tr*8 + m.tc;
+    const ch = arr[fi], up = ch.toUpperCase(), col = pieceColor(ch);
+    const ep = algToSq(epAlg);
+    if (up === "P" && ep && m.tr === ep.r && m.tc === ep.c && arr[ti] === ".") {
+      arr[m.fr*8 + m.tc] = ".";
+    }
+    if (up === "K" && Math.abs(m.tc - m.fc) === 2) {
+      if (m.tc === 6) { arr[m.fr*8+5] = arr[m.fr*8+7]; arr[m.fr*8+7] = "."; }
+      else if (m.tc === 2) { arr[m.fr*8+3] = arr[m.fr*8+0]; arr[m.fr*8+0] = "."; }
+    }
+    arr[fi] = ".";
+    arr[ti] = m.promo ? (col === "W" ? m.promo : m.promo.toLowerCase()) : ch;
+    return arr.join("");
+  }
+  function getChessLegalFrom(st, r, c) {
+    const board = st.board || CHESS_INITIAL;
+    const ch = board[r*8 + c];
+    const col = pieceColor(ch);
+    if (!col || col !== st.currentTurn) return [];
+    const enemy = col === "W" ? "B" : "W";
+    const up = ch.toUpperCase();
+    const pseudo = [];
+    const addPawn = (nr, nc, promoRow) => {
+      if (nr === promoRow) for (const p of ["Q","R","B","N"]) pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:p});
+      else pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:null});
+    };
+    if (up === "P") {
+      const dir = col === "W" ? -1 : 1, startR = col === "W" ? 6 : 1, promoR = col === "W" ? 0 : 7;
+      const nr = r + dir;
+      if (nr >= 0 && nr < 8 && board[nr*8+c] === ".") {
+        addPawn(nr, c, promoR);
+        const nr2 = r + dir * 2;
+        if (r === startR && board[nr2*8+c] === ".") pseudo.push({fr:r,fc:c,tr:nr2,tc:c,promo:null});
+      }
+      const ep = algToSq(st.enPassant);
+      for (const dc of [-1, 1]) {
+        const nc = c + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          const tgt = board[nr*8+nc];
+          if (pieceColor(tgt) === enemy) addPawn(nr, nc, promoR);
+          else if (ep && ep.r === nr && ep.c === nc) pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:null});
+        }
+      }
+    } else if (up === "N") {
+      for (const [dr,dc] of KNIGHT_D) {
+        const nr=r+dr, nc=c+dc;
+        if (nr>=0&&nr<8&&nc>=0&&nc<8&&pieceColor(board[nr*8+nc])!==col) pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:null});
+      }
+    } else if (up === "B" || up === "R" || up === "Q") {
+      const dirs = up === "B" ? BISHOP_D : (up === "R" ? ROOK_D : ROOK_D.concat(BISHOP_D));
+      for (const [dr,dc] of dirs) {
+        let nr=r+dr, nc=c+dc;
+        while (nr>=0&&nr<8&&nc>=0&&nc<8) {
+          const tCol = pieceColor(board[nr*8+nc]);
+          if (!tCol) pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:null});
+          else { if (tCol === enemy) pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:null}); break; }
+          nr+=dr; nc+=dc;
+        }
+      }
+    } else if (up === "K") {
+      for (const [dr,dc] of KING_D) {
+        const nr=r+dr, nc=c+dc;
+        if (nr>=0&&nr<8&&nc>=0&&nc<8&&pieceColor(board[nr*8+nc])!==col) pseudo.push({fr:r,fc:c,tr:nr,tc:nc,promo:null});
+      }
+      const homeR = col === "W" ? 7 : 0;
+      const castling = st.castling || "";
+      const kFlag = col === "W" ? "K" : "k", qFlag = col === "W" ? "Q" : "q", rCh = col === "W" ? "R" : "r";
+      if (r === homeR && c === 4 && !isSqAttacked(board, homeR, 4, enemy)) {
+        if (castling.includes(kFlag) && board[homeR*8+7]===rCh && board[homeR*8+5]==="." && board[homeR*8+6]==="." &&
+            !isSqAttacked(board, homeR, 5, enemy) && !isSqAttacked(board, homeR, 6, enemy)) {
+          pseudo.push({fr:homeR,fc:4,tr:homeR,tc:6,promo:null});
+        }
+        if (castling.includes(qFlag) && board[homeR*8+0]===rCh && board[homeR*8+1]==="." && board[homeR*8+2]==="." && board[homeR*8+3]==="." &&
+            !isSqAttacked(board, homeR, 3, enemy) && !isSqAttacked(board, homeR, 2, enemy)) {
+          pseudo.push({fr:homeR,fc:4,tr:homeR,tc:2,promo:null});
+        }
+      }
+    }
+    return pseudo.filter(m => !isInCheck(applyChessBoard(board, m, st.enPassant), col));
+  }
+  function getAllChessLegal(st) {
+    const out = [];
+    for (let r=0;r<8;r++) for (let c=0;c<8;c++) {
+      if (pieceColor(st.board[r*8+c]) === st.currentTurn) {
+        const m = getChessLegalFrom(st, r, c);
+        if (m.length) out.push(...m);
+      }
+    }
+    return out;
+  }
+  function isInsufficientMaterial(board) {
+    const w=[], b=[];
+    for (let i=0;i<64;i++) {
+      const ch = board[i]; if (ch==="."||ch==="K"||ch==="k") continue;
+      const up = ch.toUpperCase();
+      if (up==="P"||up==="R"||up==="Q") return false;
+      const par = (Math.floor(i/8) + (i%8)) % 2;
+      if (ch === up) w.push([up, par]); else b.push([up, par]);
+    }
+    if (w.length + b.length <= 1) return true;
+    if (w.length===1 && b.length===1 && w[0][0]==="B" && b[0][0]==="B" && w[0][1]===b[0][1]) return true;
+    return false;
+  }
+  function getChessCaptured(board) {
+    const start = { Q:1, R:2, B:2, N:2, P:8 };
+    const val = { Q:9, R:5, B:3, N:3, P:1, K:0 };
+    const sym = { Q:"♛", R:"♜", B:"♝", N:"♞", P:"♟" };
+    const wc = {Q:0,R:0,B:0,N:0,P:0}, bc = {Q:0,R:0,B:0,N:0,P:0};
+    let wm=0, bm=0;
+    for (const ch of board) {
+      if (ch===".") continue;
+      const up = ch.toUpperCase();
+      if (ch === up) { if (wc[up]!=null) wc[up]++; wm += val[up]||0; }
+      else { if (bc[up]!=null) bc[up]++; bm += val[up]||0; }
+    }
+    let byW = "", byB = "";
+    for (const k of ["Q","R","B","N","P"]) {
+      byW += sym[k].repeat(Math.max(0, start[k] - bc[k]));
+      byB += sym[k].repeat(Math.max(0, start[k] - wc[k]));
+    }
+    const adv = wm - bm;
+    return {
+      whiteLine: (byW + (adv > 0 ? " +" + adv : "")).trim(),
+      blackLine: (byB + (adv < 0 ? " +" + (-adv) : "")).trim()
+    };
+  }
+
+  // ==================== CHESS CANVAS PIECE RENDERING ====================
+  function drawChessPiece(ctx, ch, x0, y0, s, t) {
+    const isW = ch === ch.toUpperCase();
+    const up = ch.toUpperCase();
+    const fill = isW ? t.cWFill : t.cBFill;
+    const stroke = isW ? t.cWStroke : t.cBStroke;
+    ctx.save();
+    ctx.lineWidth = Math.max(1.8, s * 0.048);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
+    ctx.beginPath();
+    ctx.ellipse(x0 + s*0.5, y0 + s*0.85, s*0.30, s*0.06, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = stroke;
+    const px = nx => x0 + s*nx, py = ny => y0 + s*ny;
+
+    if (up === "P") {
+      ctx.beginPath();
+      ctx.moveTo(px(0.25), py(0.84)); ctx.lineTo(px(0.75), py(0.84)); ctx.lineTo(px(0.71), py(0.74));
+      ctx.quadraticCurveTo(px(0.61), py(0.65), px(0.59), py(0.48));
+      ctx.lineTo(px(0.64), py(0.44)); ctx.lineTo(px(0.36), py(0.44)); ctx.lineTo(px(0.41), py(0.48));
+      ctx.quadraticCurveTo(px(0.39), py(0.65), px(0.29), py(0.74)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(0.50), py(0.31), s*0.155, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    } else if (up === "R") {
+      ctx.beginPath();
+      ctx.moveTo(px(0.22), py(0.85)); ctx.lineTo(px(0.78), py(0.85)); ctx.lineTo(px(0.74), py(0.74));
+      ctx.lineTo(px(0.67), py(0.68)); ctx.lineTo(px(0.67), py(0.38)); ctx.lineTo(px(0.74), py(0.32));
+      ctx.lineTo(px(0.74), py(0.17)); ctx.lineTo(px(0.62), py(0.17)); ctx.lineTo(px(0.62), py(0.25));
+      ctx.lineTo(px(0.55), py(0.25)); ctx.lineTo(px(0.55), py(0.17)); ctx.lineTo(px(0.45), py(0.17));
+      ctx.lineTo(px(0.45), py(0.25)); ctx.lineTo(px(0.38), py(0.25)); ctx.lineTo(px(0.38), py(0.17));
+      ctx.lineTo(px(0.26), py(0.17)); ctx.lineTo(px(0.26), py(0.32)); ctx.lineTo(px(0.33), py(0.38));
+      ctx.lineTo(px(0.33), py(0.68)); ctx.lineTo(px(0.26), py(0.74)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(0.32), py(0.71)); ctx.lineTo(px(0.68), py(0.71)); ctx.stroke();
+    } else if (up === "N") {
+      ctx.beginPath();
+      ctx.moveTo(px(0.22), py(0.85)); ctx.lineTo(px(0.78), py(0.85)); ctx.lineTo(px(0.75), py(0.73));
+      ctx.quadraticCurveTo(px(0.77), py(0.44), px(0.64), py(0.24));
+      ctx.lineTo(px(0.56), py(0.14)); ctx.lineTo(px(0.50), py(0.21));
+      ctx.lineTo(px(0.43), py(0.15)); ctx.lineTo(px(0.39), py(0.24));
+      ctx.quadraticCurveTo(px(0.25), py(0.34), px(0.21), py(0.48));
+      ctx.quadraticCurveTo(px(0.23), py(0.56), px(0.33), py(0.53));
+      ctx.lineTo(px(0.47), py(0.45));
+      ctx.quadraticCurveTo(px(0.44), py(0.58), px(0.30), py(0.73)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = stroke;
+      ctx.beginPath(); ctx.arc(px(0.39), py(0.35), s*0.034, 0, Math.PI*2); ctx.fill();
+    } else if (up === "B") {
+      ctx.beginPath();
+      ctx.moveTo(px(0.23), py(0.85)); ctx.lineTo(px(0.77), py(0.85)); ctx.lineTo(px(0.72), py(0.74));
+      ctx.lineTo(px(0.62), py(0.66));
+      ctx.quadraticCurveTo(px(0.72), py(0.45), px(0.50), py(0.22));
+      ctx.quadraticCurveTo(px(0.28), py(0.45), px(0.38), py(0.66));
+      ctx.lineTo(px(0.28), py(0.74)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(px(0.50), py(0.16), s*0.065, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(0.45), py(0.46)); ctx.lineTo(px(0.58), py(0.34)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(0.37), py(0.68)); ctx.lineTo(px(0.63), py(0.68)); ctx.stroke();
+    } else if (up === "Q") {
+      ctx.beginPath();
+      ctx.moveTo(px(0.21), py(0.85)); ctx.lineTo(px(0.79), py(0.85)); ctx.lineTo(px(0.74), py(0.73));
+      ctx.lineTo(px(0.82), py(0.30)); ctx.lineTo(px(0.64), py(0.52)); ctx.lineTo(px(0.63), py(0.22));
+      ctx.lineTo(px(0.50), py(0.49)); ctx.lineTo(px(0.37), py(0.22)); ctx.lineTo(px(0.36), py(0.52));
+      ctx.lineTo(px(0.18), py(0.30)); ctx.lineTo(px(0.26), py(0.73)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      for (const [cx,cy] of [[0.18,0.25],[0.37,0.17],[0.63,0.17],[0.82,0.25]]) {
+        ctx.beginPath(); ctx.arc(px(cx), py(cy), s*0.048, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(px(0.28), py(0.73)); ctx.lineTo(px(0.72), py(0.73)); ctx.stroke();
+    } else if (up === "K") {
+      ctx.beginPath(); ctx.moveTo(px(0.50), py(0.10)); ctx.lineTo(px(0.50), py(0.28)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(0.41), py(0.17)); ctx.lineTo(px(0.59), py(0.17)); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(px(0.22), py(0.85)); ctx.lineTo(px(0.78), py(0.85)); ctx.lineTo(px(0.74), py(0.72));
+      ctx.quadraticCurveTo(px(0.85), py(0.44), px(0.68), py(0.33));
+      ctx.quadraticCurveTo(px(0.56), py(0.28), px(0.50), py(0.38));
+      ctx.quadraticCurveTo(px(0.44), py(0.28), px(0.32), py(0.33));
+      ctx.quadraticCurveTo(px(0.15), py(0.44), px(0.26), py(0.72)); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(0.27), py(0.72)); ctx.lineTo(px(0.73), py(0.72)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(px(0.50), py(0.39)); ctx.lineTo(px(0.50), py(0.71)); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ==================== TÜRK DAMASI (TURKISH CHECKERS) ENGINE ====================
+  const DAMA_ALL_DIRS = [[-1,0],[1,0],[0,-1],[0,1]];
+  const DAMA_W_DIRS = [[-1,0],[0,-1],[0,1]];
+  const DAMA_B_DIRS = [[1,0],[0,-1],[0,1]];
+
+  function damaPieceColor(ch) {
+    if (ch === "w" || ch === "W") return "W";
+    if (ch === "b" || ch === "B") return "B";
+    return null;
+  }
+  function damaIsKing(ch) { return ch === "W" || ch === "B"; }
+  function damaShouldPromote(col, isKing, row) {
+    if (isKing) return false;
+    return (col === "W" && row === 0) || (col === "B" && row === 7);
+  }
+  function damaCountPieces(board) {
+    let wMen = 0, wKings = 0, bMen = 0, bKings = 0;
+    for (const ch of (board || DAMA_INITIAL)) {
+      if (ch === "w") wMen++;
+      else if (ch === "W") wKings++;
+      else if (ch === "b") bMen++;
+      else if (ch === "B") bKings++;
+    }
+    return { wMen, wKings, bMen, bKings, wTotal: wMen + wKings, bTotal: bMen + bKings };
+  }
+  function damaDfsCaptures(arr, startSq, r, c, col, isKing, lastDr, lastDc, steps, out) {
+    let found = false;
+    const myChar = col === "W" ? (isKing ? "W" : "w") : (isKing ? "B" : "b");
+    if (!isKing) {
+      const dirs = col === "W" ? DAMA_W_DIRS : DAMA_B_DIRS;
+      for (const [dr, dc] of dirs) {
+        const mr = r + dr, mc = c + dc, lr = r + 2*dr, lc = c + 2*dc;
+        if (lr < 0 || lr > 7 || lc < 0 || lc > 7) continue;
+        const midCh = arr[mr*8 + mc];
+        const midCol = damaPieceColor(midCh);
+        if (!midCol || midCol === col || arr[lr*8 + lc] !== ".") continue;
+        found = true;
+        const origFrom = arr[r*8 + c];
+        arr[r*8 + c] = ".";
+        arr[mr*8 + mc] = ".";
+        arr[lr*8 + lc] = myChar;
+        steps.push({ fr: r, fc: c, tr: lr, tc: lc, cr: mr, cc: mc });
+        damaDfsCaptures(arr, startSq, lr, lc, col, isKing, dr, dc, steps, out);
+        steps.pop();
+        arr[lr*8 + lc] = ".";
+        arr[mr*8 + mc] = midCh;
+        arr[r*8 + c] = origFrom;
+      }
+    } else {
+      for (const [dr, dc] of DAMA_ALL_DIRS) {
+        if ((lastDr !== 0 || lastDc !== 0) && dr === -lastDr && dc === -lastDc) continue;
+        let sr = r + dr, sc = c + dc;
+        while (sr >= 0 && sr < 8 && sc >= 0 && sc < 8 && arr[sr*8 + sc] === ".") { sr += dr; sc += dc; }
+        if (sr < 0 || sr > 7 || sc < 0 || sc > 7) continue;
+        const enemyCh = arr[sr*8 + sc];
+        const enemyCol = damaPieceColor(enemyCh);
+        if (!enemyCol || enemyCol === col) continue;
+        const origFrom = arr[r*8 + c];
+        let lr = sr + dr, lc = sc + dc;
+        while (lr >= 0 && lr < 8 && lc >= 0 && lc < 8 && arr[lr*8 + lc] === ".") {
+          found = true;
+          arr[r*8 + c] = ".";
+          arr[sr*8 + sc] = ".";
+          arr[lr*8 + lc] = myChar;
+          steps.push({ fr: r, fc: c, tr: lr, tc: lc, cr: sr, cc: sc });
+          damaDfsCaptures(arr, startSq, lr, lc, col, isKing, dr, dc, steps, out);
+          steps.pop();
+          arr[lr*8 + lc] = ".";
+          arr[sr*8 + sc] = enemyCh;
+          arr[r*8 + c] = origFrom;
+          lr += dr; lc += dc;
+        }
+      }
+    }
+    if (!found && steps.length > 0) {
+      const fin = arr.slice();
+      if (damaShouldPromote(col, isKing, r)) fin[r*8 + c] = col === "W" ? "W" : "B";
+      out.push({
+        fr: startSq.r, fc: startSq.c, tr: r, tc: c,
+        steps: steps.map(s => ({ ...s })),
+        capturedCount: steps.length,
+        resultingBoard: fin.join("")
+      });
+    }
+  }
+  function getDamaLegalMoves(board, col) {
+    const b = (board && board.length === 64) ? board : DAMA_INITIAL;
+    const arr = b.split("");
+    let allCaps = [], maxCaps = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const ch = arr[r*8 + c];
+        if (damaPieceColor(ch) !== col) continue;
+        const pieceChains = [];
+        damaDfsCaptures(arr, { r, c }, r, c, col, damaIsKing(ch), 0, 0, [], pieceChains);
+        for (const m of pieceChains) {
+          if (m.capturedCount > maxCaps) { maxCaps = m.capturedCount; allCaps = [m]; }
+          else if (m.capturedCount === maxCaps && m.capturedCount > 0) allCaps.push(m);
+        }
+      }
+    }
+    if (maxCaps > 0) return allCaps;
+
+    const quiet = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const ch = arr[r*8 + c];
+        if (damaPieceColor(ch) !== col) continue;
+        const isK = damaIsKing(ch);
+        if (!isK) {
+          const dirs = col === "W" ? DAMA_W_DIRS : DAMA_B_DIRS;
+          for (const [dr, dc] of dirs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && arr[nr*8 + nc] === ".") {
+              const fin = arr.slice();
+              fin[r*8 + c] = ".";
+              fin[nr*8 + nc] = damaShouldPromote(col, false, nr) ? (col === "W" ? "W" : "B") : ch;
+              quiet.push({
+                fr: r, fc: c, tr: nr, tc: nc,
+                steps: [{ fr: r, fc: c, tr: nr, tc: nc, cr: -1, cc: -1 }],
+                capturedCount: 0,
+                resultingBoard: fin.join("")
+              });
+            }
+          }
+        } else {
+          for (const [dr, dc] of DAMA_ALL_DIRS) {
+            let nr = r + dr, nc = c + dc;
+            while (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && arr[nr*8 + nc] === ".") {
+              const fin = arr.slice();
+              fin[r*8 + c] = ".";
+              fin[nr*8 + nc] = ch;
+              quiet.push({
+                fr: r, fc: c, tr: nr, tc: nc,
+                steps: [{ fr: r, fc: c, tr: nr, tc: nc, cr: -1, cc: -1 }],
+                capturedCount: 0,
+                resultingBoard: fin.join("")
+              });
+              nr += dr; nc += dc;
+            }
+          }
+        }
+      }
+    }
+    return quiet;
+  }
+  function damaApplyStep(board, step) {
+    const arr = board.split("");
+    const ch = arr[step.fr*8 + step.fc];
+    arr[step.fr*8 + step.fc] = ".";
+    if (step.cr >= 0) arr[step.cr*8 + step.cc] = ".";
+    arr[step.tr*8 + step.tc] = ch;
+    return arr.join("");
+  }
+  function refreshDamaTurnState(st) {
+    const myCol = myChessColor();
+    if (st.status === "PLAYING" && myCol && st.currentTurn === myCol) {
+      damaAllLegal = getDamaLegalMoves(st.board || DAMA_INITIAL, myCol);
+      damaMandatoryCapCount = damaAllLegal.length ? damaAllLegal[0].capturedCount : 0;
+      const seen = new Set();
+      damaForcedSources = [];
+      if (damaMandatoryCapCount > 0) {
+        for (const m of damaAllLegal) {
+          const k = m.fr + "," + m.fc;
+          if (!seen.has(k)) { seen.add(k); damaForcedSources.push({ r: m.fr, c: m.fc }); }
+        }
+      }
+    } else {
+      damaAllLegal = [];
+      damaForcedSources = [];
+      damaMandatoryCapCount = 0;
+    }
+    damaSelected = null;
+    damaLegalTargets = [];
+    damaChainBoard = null;
+    damaChainStepIdx = 0;
+    damaChainCandidates = [];
+  }
+  function drawDamaDisc(ctx, ch, cx, cy, cell, t) {
+    const r = cell * 0.37;
+    const isW = ch === "w" || ch === "W";
+    const isK = ch === "W" || ch === "B";
+    const fill = isW ? t.cWFill : t.cBFill;
+    const stroke = isW ? t.cWStroke : t.cBStroke;
+    const gold = "#e8b949";
+    ctx.save();
+    // Shadow
+    ctx.fillStyle = "rgba(0,0,0,0.28)";
+    ctx.beginPath(); ctx.arc(cx + cell*0.025, cy + cell*0.045, r*1.03, 0, Math.PI*2); ctx.fill();
+    // Radial shaded disc
+    const g = ctx.createRadialGradient(cx - r*0.28, cy - r*0.28, r*0.08, cx, cy, r*1.25);
+    g.addColorStop(0, isW ? "#ffffff" : "rgba(255,255,255,0.22)");
+    g.addColorStop(0.55, fill);
+    g.addColorStop(1, fill);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    // Outer ring
+    ctx.strokeStyle = isK ? gold : stroke;
+    ctx.lineWidth = cell * (isK ? 0.055 : 0.036);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+    // Concentric turned grooves
+    ctx.strokeStyle = isW ? "rgba(60,53,46,0.22)" : "rgba(255,255,255,0.18)";
+    ctx.lineWidth = cell * 0.022;
+    ctx.beginPath(); ctx.arc(cx, cy, r*0.74, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r*0.48, 0, Math.PI*2); ctx.stroke();
+    // Golden Crown for King
+    if (isK) {
+      const cw = r * 0.92, chh = r * 0.64;
+      const left = cx - cw/2, right = cx + cw/2, bot = cy + chh*0.48, top = cy - chh*0.48;
+      ctx.fillStyle = gold;
+      ctx.strokeStyle = "#6b4806";
+      ctx.lineWidth = cell * 0.024;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(left + cw*0.08, bot);
+      ctx.lineTo(left, top + chh*0.18);
+      ctx.lineTo(cx - cw*0.22, cy + chh*0.04);
+      ctx.lineTo(cx, top);
+      ctx.lineTo(cx + cw*0.22, cy + chh*0.04);
+      ctx.lineTo(right, top + chh*0.18);
+      ctx.lineTo(right - cw*0.08, bot);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawDama(t) {
+    const canvas = document.getElementById("boardCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, pad = W*0.036, grid = W - pad*2, cell = grid / 8;
+    const flip = myChessColor() === "B";
+    const board = damaChainBoard || roomState.board || DAMA_INITIAL;
+    const lastFrom = algToSq(roomState.lastMoveFrom);
+    const lastTo = algToSq(roomState.lastMoveTo);
+
+    ctx.fillStyle = t.frame; ctx.fillRect(0,0,W,W);
+    for (let vr = 0; vr < 8; vr++) {
+      for (let vc = 0; vc < 8; vc++) {
+        const br = flip ? 7 - vr : vr, bc = flip ? 7 - vc : vc;
+        const x = pad + vc*cell, y = pad + vr*cell;
+        const isLight = (br + bc) % 2 === 0;
+        ctx.fillStyle = isLight ? t.cLight : t.cDark;
+        ctx.fillRect(x, y, cell + 0.5, cell + 0.5);
+
+        if ((lastFrom && lastFrom.r===br && lastFrom.c===bc) || (lastTo && lastTo.r===br && lastTo.c===bc)) {
+          ctx.fillStyle = t.cLast; ctx.fillRect(x, y, cell, cell);
+        }
+        if (damaSelected && damaSelected.r===br && damaSelected.c===bc) {
+          ctx.fillStyle = t.cSel; ctx.fillRect(x, y, cell, cell);
+        }
+        if (damaChainStepIdx === 0 && damaForcedSources.some(s => s.r===br && s.c===bc) &&
+            !(damaSelected && damaSelected.r===br && damaSelected.c===bc)) {
+          ctx.save();
+          ctx.strokeStyle = t.accent;
+          ctx.lineWidth = cell * 0.06;
+          ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.43, 0, Math.PI*2); ctx.stroke();
+          ctx.restore();
+        }
+        const ch = board[br*8 + bc];
+        if (ch && ch !== ".") drawDamaDisc(ctx, ch, x+cell/2, y+cell/2, cell, t);
+
+        if (damaLegalTargets.some(tg => tg.r===br && tg.c===bc)) {
+          ctx.save();
+          if (damaMandatoryCapCount > 0) {
+            ctx.strokeStyle = t.valid;
+            ctx.lineWidth = cell * 0.075;
+            ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.34, 0, Math.PI*2); ctx.stroke();
+            ctx.fillStyle = t.valid;
+            ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.11, 0, Math.PI*2); ctx.fill();
+          } else {
+            ctx.fillStyle = t.valid;
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.16, 0, Math.PI*2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  // ==================== DRAWING ====================
+  function drawKoridor(t) {
+    const canvas = document.getElementById("boardCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, pad = W*0.045, inner = W-pad*2, gap = inner*0.022, cell = (inner-gap*8)/9, step = cell+gap;
+    const num = myPlayerNum();
+    const flip = num === 2;
+    const xy = (r,c) => [pad + (flip?8-c:c)*step, pad + (flip?8-r:r)*step];
+
+    ctx.fillStyle = t.frame; ctx.fillRect(0,0,W,W);
+    ctx.fillStyle = t.groove; ctx.fillRect(pad-4,pad-4,inner+8,inner+8);
+    for (let r=0;r<9;r++) for (let c=0;c<9;c++) {
+      const [x,y] = xy(r,c);
+      ctx.fillStyle = (r+c)%2===0 ? t.tLight : t.tDark;
+      ctx.beginPath(); ctx.roundRect(x,y,cell,cell,6); ctx.fill();
+    }
+    if (num && roomState.status === "PLAYING" && roomState.currentTurn === num && koridorMode === "PAWN") {
+      for (const m of getValidPawnMoves(roomState, num)) {
+        const [x,y] = xy(m.r, m.c);
+        ctx.fillStyle = t.valid;
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath(); ctx.roundRect(x+2, y+2, cell-4, cell-4, 6); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.2, 0, Math.PI*2); ctx.fill();
+      }
+    }
+    const drawW = (w, col) => {
+      const sr = flip ? 7-w.r : w.r, sc = flip ? 7-w.c : w.c;
+      ctx.fillStyle = col;
+      if (w.o==="H") ctx.fillRect(pad+sc*step, pad+sr*step+cell+1, cell*2+gap, gap-2);
+      else ctx.fillRect(pad+sc*step+cell+1, pad+sr*step, gap-2, cell*2+gap);
+    };
+    parseWalls(roomState.walls).forEach(w => drawW(w, t.wall));
+    if (pendingWall && num) {
+      const v = validateWall(roomState, num, pendingWall);
+      drawW(pendingWall, v.ok ? t.valid : t.err);
+    }
+    const drawP = (r,c,col) => {
+      const [x,y] = xy(r,c);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.35, 0, Math.PI*2); ctx.fill();
+    };
+    drawP(roomState.p1Row, roomState.p1Col, t.p1);
+    drawP(roomState.p2Row, roomState.p2Col, t.p2);
+  }
+
+  function drawChess(t) {
+    const canvas = document.getElementById("boardCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, pad = W*0.036, grid = W - pad*2, cell = grid / 8;
+    const flip = myChessColor() === "B";
+    const board = roomState.board || CHESS_INITIAL;
+    const lastFrom = algToSq(roomState.lastMoveFrom);
+    const lastTo = algToSq(roomState.lastMoveTo);
+    const checkKing = (roomState.status !== "WAITING" && isInCheck(board, roomState.currentTurn))
+      ? findKing(board, roomState.currentTurn) : null;
+
+    ctx.fillStyle = t.frame; ctx.fillRect(0,0,W,W);
+    for (let vr=0; vr<8; vr++) {
+      for (let vc=0; vc<8; vc++) {
+        const br = flip ? 7-vr : vr, bc = flip ? 7-vc : vc;
+        const x = pad + vc*cell, y = pad + vr*cell;
+        const isLight = (br + bc) % 2 === 0;
+        ctx.fillStyle = isLight ? t.cLight : t.cDark;
+        ctx.fillRect(x, y, cell + 0.5, cell + 0.5);
+
+        if ((lastFrom && lastFrom.r===br && lastFrom.c===bc) || (lastTo && lastTo.r===br && lastTo.c===bc)) {
+          ctx.fillStyle = t.cLast; ctx.fillRect(x, y, cell, cell);
+        }
+        if (chessSelected && chessSelected.r===br && chessSelected.c===bc) {
+          ctx.fillStyle = t.cSel; ctx.fillRect(x, y, cell, cell);
+        }
+        if (checkKing && checkKing.r===br && checkKing.c===bc) {
+          const g = ctx.createRadialGradient(x+cell/2, y+cell/2, cell*0.08, x+cell/2, y+cell/2, cell*0.62);
+          g.addColorStop(0, t.cCheck); g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = g; ctx.fillRect(x, y, cell, cell);
+        }
+
+        // Edge algebraic labels
+        ctx.fillStyle = isLight ? t.cDark : t.cLight;
+        ctx.font = `700 ${Math.round(cell*0.2)}px -apple-system,sans-serif`;
+        if (vc === 0) ctx.fillText(String(8 - br), x + cell*0.07, y + cell*0.24);
+        if (vr === 7) ctx.fillText(String.fromCharCode(97 + bc), x + cell*0.80, y + cell*0.92);
+
+        const ch = board[br*8 + bc];
+        if (ch && ch !== ".") drawChessPiece(ctx, ch, x, y, cell, t);
+
+        if (chessLegalForSel.some(m => m.tr === br && m.tc === bc)) {
+          ctx.save();
+          if (ch && ch !== ".") {
+            ctx.strokeStyle = t.valid;
+            ctx.lineWidth = cell * 0.09;
+            ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.43, 0, Math.PI*2); ctx.stroke();
+          } else {
+            ctx.fillStyle = t.valid;
+            ctx.globalAlpha = 0.82;
+            ctx.beginPath(); ctx.arc(x+cell/2, y+cell/2, cell*0.16, 0, Math.PI*2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  function draw() {
+    if (!roomState) return;
+    const t = applyThemeVars(roomState.theme);
+    if (activeGame === "chess") drawChess(t);
+    else if (activeGame === "dama") drawDama(t);
+    else drawKoridor(t);
+  }
+
+  // ==================== CLOCKS & TIMEOUT ====================
+  function fmtClock(ms, tcSec) {
+    if (!tcSec) return "∞";
+    const sec = Math.max(0, Math.ceil(ms / 1000));
+    return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+  }
+
+  function updateClocks() {
+    if (!roomState) return;
+    const tcSec = roomState.timeControlSeconds || 0;
+    const elapsed = (roomState.status === "PLAYING" && tcSec > 0 && roomState.turnStartedAtMs > 0)
+      ? Math.max(0, Date.now() - roomState.turnStartedAtMs) : 0;
+
+    if (activeGame === "chess" || activeGame === "dama") {
+      let wMs = roomState.whiteTimeLeftMs || 0;
+      let bMs = roomState.blackTimeLeftMs || 0;
+      if (roomState.currentTurn === "W") wMs = Math.max(0, wMs - elapsed);
+      else bMs = Math.max(0, bMs - elapsed);
+      document.getElementById("p1Clock").textContent = fmtClock(wMs, tcSec);
+      document.getElementById("p2Clock").textContent = fmtClock(bMs, tcSec);
+
+      if (roomState.status === "PLAYING" && tcSec > 0 && myPlayerNum() > 0 && timeoutSentForMove !== roomState.moveCount) {
+        if (roomState.currentTurn === "W" && wMs <= 0) {
+          timeoutSentForMove = roomState.moveCount;
+          updateDoc(doc(db, collectionName(), roomCode), {
+            whiteTimeLeftMs: 0, status: "FINISHED", winner: 2, winReason: "TIMEOUT", updatedAt: serverTimestamp()
+          }).catch(()=>{});
+        } else if (roomState.currentTurn === "B" && bMs <= 0) {
+          timeoutSentForMove = roomState.moveCount;
+          updateDoc(doc(db, collectionName(), roomCode), {
+            blackTimeLeftMs: 0, status: "FINISHED", winner: 1, winReason: "TIMEOUT", updatedAt: serverTimestamp()
+          }).catch(()=>{});
+        }
+      }
+    } else {
+      let p1Ms = roomState.p1TimeLeftMs || 0;
+      let p2Ms = roomState.p2TimeLeftMs || 0;
+      if (roomState.currentTurn === 1) p1Ms = Math.max(0, p1Ms - elapsed);
+      else p2Ms = Math.max(0, p2Ms - elapsed);
+      document.getElementById("p1Clock").textContent = fmtClock(p1Ms, tcSec);
+      document.getElementById("p2Clock").textContent = fmtClock(p2Ms, tcSec);
+    }
+  }
+
+  // ==================== RENDER ====================
+  function render(st) {
+    const prevMoveCount = roomState ? roomState.moveCount : -1;
+    roomState = st;
+    applyThemeVars(st.theme);
+    const num = myPlayerNum();
+    document.getElementById("specBadge").textContent = "👁 " + (st.spectatorCount || 0);
+    document.getElementById("joinView").classList.add("hidden");
+
+    if (st.lastReactionId && st.lastReactionId > lastSeenReactionId) {
+      lastSeenReactionId = st.lastReactionId;
+      if (st.lastReactionEmoji) spawnReaction(st.lastReactionEmoji, st.lastReactionSender);
+    }
+
+    if (activeGame === "chess") {
+      if (prevMoveCount !== st.moveCount || st.status !== "PLAYING") {
+        chessSelected = null; chessLegalForSel = []; pendingPromoMoves = [];
+        document.getElementById("promoModal").classList.add("hidden");
+      }
+      const myCol = myChessColor();
+      document.getElementById("roleBadge").textContent = myCol === "W" ? "♔ Beyaz" : myCol === "B" ? "♚ Siyah" : "👁 İzleyici";
+
+      if (st.status === "WAITING") {
+        document.getElementById("lobbyView").classList.remove("hidden");
+        document.getElementById("gameView").classList.add("hidden");
+        document.getElementById("lobbyTitle").textContent = "Satranç Bekleme Odası";
+        document.getElementById("lobbyInfo").textContent =
+          `♔ ${st.hostName} (${st.hostReady?"Hazır":"Bekliyor"}) vs ♚ ${st.guestName||"Rakip bekleniyor"} (${st.guestReady?"Hazır":"Bekliyor"})`;
+        const rb = document.getElementById("readyBtn");
+        rb.classList.toggle("hidden", num === 0);
+        const myReady = num === 1 ? st.hostReady : st.guestReady;
+        rb.textContent = myReady ? "Hazırsın ✓ (İptal Et)" : "Hazırım! Maçı Başlat";
+        return;
+      }
+
+      document.getElementById("lobbyView").classList.add("hidden");
+      document.getElementById("gameView").classList.remove("hidden");
+      document.getElementById("controlsBox").classList.add("hidden");
+      document.getElementById("resignBtn").classList.toggle("hidden", num === 0 || st.status !== "PLAYING");
+
+      const whiteName = st.hostIsWhite ? st.hostName : (st.guestName || "Rakip");
+      const blackName = st.hostIsWhite ? (st.guestName || "Rakip") : st.hostName;
+      const caps = getChessCaptured(st.board || CHESS_INITIAL);
+      document.getElementById("p1Name").textContent = `♔ ${whiteName} (Beyaz)`;
+      document.getElementById("p1Sub").textContent = caps.whiteLine;
+      document.getElementById("p2Name").textContent = `♚ ${blackName} (Siyah)`;
+      document.getElementById("p2Sub").textContent = caps.blackLine;
+      document.getElementById("p1Card").classList.toggle("active", st.status === "PLAYING" && st.currentTurn === "W");
+      document.getElementById("p2Card").classList.toggle("active", st.status === "PLAYING" && st.currentTurn === "B");
+
+      document.getElementById("winBox").classList.toggle("hidden", st.status !== "FINISHED");
+      if (st.status === "FINISHED") {
+        const winText = st.winner === 1 ? `🏆 ${whiteName} (Beyaz) Kazandı!`
+          : st.winner === 2 ? `🏆 ${blackName} (Siyah) Kazandı!` : "🤝 Beraberlik!";
+        const reasons = {
+          CHECKMATE:"Şah Mat", STALEMATE:"Pat", DRAW_MATERIAL:"Yetersiz Taş",
+          DRAW_50:"50 Hamle Kuralı", TIMEOUT:"Süre Doldu", RESIGN:"Rakip Çekildi"
+        };
+        document.getElementById("winTitle").textContent = winText;
+        document.getElementById("winSub").textContent = `${reasons[st.winReason] || ""} • ${st.moveCount} hamle`;
+        const remBtn = document.getElementById("rematchBtn");
+        const remHint = document.getElementById("rematchHint");
+        const myReq = num === 1 ? st.rematchHostRequested : st.rematchGuestRequested;
+        const opReq = num === 1 ? st.rematchGuestRequested : st.rematchHostRequested;
+        remBtn.classList.toggle("hidden", num === 0);
+        remBtn.disabled = myReq;
+        remBtn.textContent = myReq ? "Rakibin Onayı Bekleniyor..." : (opReq ? "🔄 Rövanşı Kabul Et! (Renkler Değişir)" : "🔄 Tekrar Oyna (Rövanş)");
+        remHint.textContent = opReq && !myReq ? "Rakibin rövanş istiyor!" : "";
+      }
+
+      const checkNow = st.status === "PLAYING" && isInCheck(st.board || CHESS_INITIAL, st.currentTurn);
+      document.getElementById("turnTxt").textContent = st.status === "PLAYING"
+        ? (st.currentTurn === myCol
+          ? (checkNow ? "⚠️ ŞAH! Şahını koru!" : "✨ Sıra Sende! Taşını seç.")
+          : (checkNow ? "🔥 Şah çektin! Rakip bekleniyor..." : "⏳ Rakibin hamlesi bekleniyor..."))
+        : "";
+    } else if (activeGame === "dama") {
+      if (prevMoveCount !== st.moveCount || st.status !== "PLAYING") {
+        refreshDamaTurnState(st);
+      }
+      const myCol = myChessColor();
+      document.getElementById("roleBadge").textContent = myCol === "W" ? "⚪ Beyaz" : myCol === "B" ? "⚫ Siyah" : "👁 İzleyici";
+
+      if (st.status === "WAITING") {
+        document.getElementById("lobbyView").classList.remove("hidden");
+        document.getElementById("gameView").classList.add("hidden");
+        document.getElementById("lobbyTitle").textContent = "Dama Bekleme Odası";
+        document.getElementById("lobbyInfo").textContent =
+          `⚪ ${st.hostName} (${st.hostReady?"Hazır":"Bekliyor"}) vs ⚫ ${st.guestName||"Rakip bekleniyor"} (${st.guestReady?"Hazır":"Bekliyor"})`;
+        const rb = document.getElementById("readyBtn");
+        rb.classList.toggle("hidden", num === 0);
+        const myReady = num === 1 ? st.hostReady : st.guestReady;
+        rb.textContent = myReady ? "Hazırsın ✓ (İptal Et)" : "Hazırım! Maçı Başlat";
+        return;
+      }
+
+      document.getElementById("lobbyView").classList.add("hidden");
+      document.getElementById("gameView").classList.remove("hidden");
+      document.getElementById("controlsBox").classList.add("hidden");
+      document.getElementById("resignBtn").classList.toggle("hidden", num === 0 || st.status !== "PLAYING");
+
+      const whiteName = st.hostIsWhite ? st.hostName : (st.guestName || "Rakip");
+      const blackName = st.hostIsWhite ? (st.guestName || "Rakip") : st.hostName;
+      const cnt = damaCountPieces(damaChainBoard || st.board || DAMA_INITIAL);
+      document.getElementById("p1Name").textContent = `⚪ ${whiteName} (Beyaz)`;
+      document.getElementById("p1Sub").textContent = `${cnt.wTotal} Taş` + (cnt.wKings ? ` • 👑 ${cnt.wKings} Dama` : "");
+      document.getElementById("p2Name").textContent = `⚫ ${blackName} (Siyah)`;
+      document.getElementById("p2Sub").textContent = `${cnt.bTotal} Taş` + (cnt.bKings ? ` • 👑 ${cnt.bKings} Dama` : "");
+      document.getElementById("p1Card").classList.toggle("active", st.status === "PLAYING" && st.currentTurn === "W");
+      document.getElementById("p2Card").classList.toggle("active", st.status === "PLAYING" && st.currentTurn === "B");
+
+      document.getElementById("winBox").classList.toggle("hidden", st.status !== "FINISHED");
+      if (st.status === "FINISHED") {
+        const winText = st.winner === 1 ? `🏆 ${whiteName} (Beyaz) Kazandı!`
+          : st.winner === 2 ? `🏆 ${blackName} (Siyah) Kazandı!` : "🤝 Beraberlik!";
+        const reasons = {
+          ELIMINATION:"Tüm Taşlar Alındı", BLOCKED:"Hamle Kalmadı",
+          DRAW_ONE_VS_ONE:"1 Taş - 1 Taş Beraberlik", TIMEOUT:"Süre Doldu", RESIGN:"Rakip Çekildi"
+        };
+        document.getElementById("winTitle").textContent = winText;
+        document.getElementById("winSub").textContent = `${reasons[st.winReason] || ""} • ${st.moveCount} hamle`;
+        const remBtn = document.getElementById("rematchBtn");
+        const remHint = document.getElementById("rematchHint");
+        const myReq = num === 1 ? st.rematchHostRequested : st.rematchGuestRequested;
+        const opReq = num === 1 ? st.rematchGuestRequested : st.rematchHostRequested;
+        remBtn.classList.toggle("hidden", num === 0);
+        remBtn.disabled = myReq;
+        remBtn.textContent = myReq ? "Rakibin Onayı Bekleniyor..." : (opReq ? "🔄 Rövanşı Kabul Et! (Renkler Değişir)" : "🔄 Tekrar Oyna (Rövanş)");
+        remHint.textContent = opReq && !myReq ? "Rakibin rövanş istiyor!" : "";
+      }
+
+      document.getElementById("turnTxt").textContent = st.status === "PLAYING"
+        ? (st.currentTurn === myCol
+          ? (damaChainStepIdx > 0
+            ? "⚡ Çoklu Atlama Devam Ediyor — İşaretli kareye zıpla!"
+            : (damaMandatoryCapCount > 0 ? `⚡ Zorunlu Yeme! (${damaMandatoryCapCount} taş) Vurgulu taşı seç.` : "✨ Sıra Sende! Taşını seç."))
+          : "⏳ Rakibin hamlesi bekleniyor...")
+        : "";
+    } else {
+      // Koridor render
+      document.getElementById("roleBadge").textContent = num === 1 ? "Ev Sahibi" : num === 2 ? "Oyuncu 2" : "👁 İzleyici";
+      if (st.status === "WAITING") {
+        document.getElementById("lobbyView").classList.remove("hidden");
+        document.getElementById("gameView").classList.add("hidden");
+        document.getElementById("lobbyTitle").textContent = "Koridor Bekleme Odası";
+        document.getElementById("lobbyInfo").textContent =
+          `${st.hostName} (${st.hostReady?"Hazır":"Bekliyor"}) vs ${st.guestName||"Rakip bekleniyor"} (${st.guestReady?"Hazır":"Bekliyor"})`;
+        const rb = document.getElementById("readyBtn");
+        rb.classList.toggle("hidden", num === 0);
+        const myReady = num === 1 ? st.hostReady : st.guestReady;
+        rb.textContent = myReady ? "Hazırsın ✓ (İptal Et)" : "Hazırım! Oyunu Başlat";
+        return;
+      }
+      document.getElementById("lobbyView").classList.add("hidden");
+      document.getElementById("gameView").classList.remove("hidden");
+      document.getElementById("p1Name").textContent = `${st.hostName}`;
+      document.getElementById("p1Sub").textContent = `Engel: ${st.p1WallsLeft}`;
+      document.getElementById("p2Name").textContent = `${st.guestName}`;
+      document.getElementById("p2Sub").textContent = `Engel: ${st.p2WallsLeft}`;
+      document.getElementById("p1Card").classList.toggle("active", st.status === "PLAYING" && st.currentTurn === 1);
+      document.getElementById("p2Card").classList.toggle("active", st.status === "PLAYING" && st.currentTurn === 2);
+      document.getElementById("controlsBox").classList.toggle("hidden", num === 0 || st.status !== "PLAYING");
+      document.getElementById("resignBtn").classList.toggle("hidden", num === 0 || st.status !== "PLAYING");
+      document.getElementById("winBox").classList.toggle("hidden", st.status !== "FINISHED");
+      if (st.status === "FINISHED") {
+        document.getElementById("winTitle").textContent = "🏆 " + (st.winner === 1 ? st.hostName : st.guestName) + " Kazandı!";
+        document.getElementById("winSub").textContent = `${st.moveCount} hamle`;
+        const remBtn = document.getElementById("rematchBtn");
+        const remHint = document.getElementById("rematchHint");
+        const myReq = num === 1 ? st.rematchHostRequested : st.rematchGuestRequested;
+        const opReq = num === 1 ? st.rematchGuestRequested : st.rematchHostRequested;
+        remBtn.classList.toggle("hidden", num === 0);
+        remBtn.disabled = myReq;
+        remBtn.textContent = myReq ? "Rakibin Onayı Bekleniyor..." : (opReq ? "🔄 Rövanşı Kabul Et!" : "🔄 Tekrar Oyna (Rövanş)");
+        remHint.textContent = opReq && !myReq ? "Rakibin rövanş istiyor!" : "";
+      }
+      document.getElementById("turnTxt").textContent = st.status === "PLAYING"
+        ? (st.currentTurn === num ? "✨ Sıra Sende!" : "⏳ Rakip oynuyor...") : "";
+    }
+    updateClocks();
+    draw();
+  }
+
+  // ==================== ROOM ENTRY & AUTH ====================
+  let isEnteringRoom = false;
+
+  function resolvePlayerName(user) {
+    const typed = nameInputEl.value.trim().slice(0, 24);
+    const fallback = (user && user.displayName ? user.displayName.trim().slice(0, 24) : "") || savedName || "Oyuncu";
+    const finalName = typed || fallback;
+    localStorage.setItem("koridor_cloud_name", finalName);
+    nameInputEl.value = finalName;
+    return finalName;
+  }
+
+  async function enterRoomWithUser(user) {
+    if (isEnteringRoom) return;
+    isEnteringRoom = true;
+    try {
+      myUid = user.uid;
+      myName = resolvePlayerName(user);
+      autoJoinStatusEl.textContent = "⏳ Odaya bağlanılıyor...";
+      autoJoinStatusEl.classList.remove("hidden");
+      const ref = doc(db, collectionName(), roomCode);
+      const snap = await getDoc(ref);
+      if (!snap.exists()) {
+        autoJoinStatusEl.classList.add("hidden");
+        return showErr("joinErr", gameLabelTr(activeGame) + " odası bulunamadı veya kapatılmış.");
+      }
+      const st = snap.data();
+      if (st.status === "WAITING" && !st.guestId && st.hostId !== myUid) {
+        await updateDoc(ref, { guestId: myUid, guestName: myName, guestReady: false, updatedAt: serverTimestamp() });
+      } else if (st.hostId !== myUid && st.guestId !== myUid) {
+        await updateDoc(ref, { spectatorCount: Math.min(500, (st.spectatorCount || 0) + 1), updatedAt: serverTimestamp() });
+      }
+      document.getElementById("roomLabel").textContent = "Oda: " + roomCode;
+      if (unsubscribeRoom) unsubscribeRoom();
+      unsubscribeRoom = onSnapshot(ref, s => { if (s.exists()) render(s.data()); });
+    } catch (e) {
+      autoJoinStatusEl.classList.add("hidden");
+      showErr("joinErr", e.message || "Odaya bağlanılamadı.");
+    } finally {
+      isEnteringRoom = false;
+    }
+  }
+
+  getRedirectResult(auth).then(async (res) => {
+    if (res && res.user) {
+      const pendingRoom = sessionStorage.getItem("koridor_pending_room") || roomCode;
+      const pendingGame = sessionStorage.getItem("koridor_pending_game");
+      const pendingName = sessionStorage.getItem("koridor_pending_name") || "";
+      if (pendingGame) { activeGame = pendingGame; syncGameSelectionUi(); }
+      if (pendingName) nameInputEl.value = pendingName;
+      if (pendingRoom && pendingRoom.length >= 4) {
+        roomCode = pendingRoom;
+        sessionStorage.removeItem("koridor_pending_room");
+        sessionStorage.removeItem("koridor_pending_game");
+        sessionStorage.removeItem("koridor_pending_name");
+        await enterRoomWithUser(res.user);
+      }
+    }
+  }).catch(() => {});
+
+  onAuthStateChanged(auth, async (user) => {
+    if (user && initialRoom.length >= 4 && !unsubscribeRoom) {
+      roomCode = initialRoom;
+      await enterRoomWithUser(user);
+    } else if (!user && initialRoom.length >= 4) {
+      autoJoinStatusEl.classList.add("hidden");
+    }
+  });
+
+  document.getElementById("joinBtn").onclick = async () => {
+    roomCode = (initialRoom.length >= 4 ? initialRoom : roomInputEl.value).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (roomCode.length < 4) return showErr("joinErr", "Lütfen geçerli bir oda kodu gir.");
+    const typedName = nameInputEl.value.trim().slice(0, 24);
+    if (typedName) localStorage.setItem("koridor_cloud_name", typedName);
+    try {
+      if (auth.currentUser) { await enterRoomWithUser(auth.currentUser); return; }
+      try {
+        const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+        await enterRoomWithUser(cred.user);
+      } catch (popupErr) {
+        if (popupErr.code === "auth/popup-blocked" || popupErr.code === "auth/operation-not-supported-in-this-environment") {
+          sessionStorage.setItem("koridor_pending_room", roomCode);
+          sessionStorage.setItem("koridor_pending_game", activeGame);
+          if (typedName) sessionStorage.setItem("koridor_pending_name", typedName);
+          await signInWithRedirect(auth, new GoogleAuthProvider());
+        } else throw popupErr;
+      }
+    } catch (e) {
+      if (e && e.code === "auth/unauthorized-domain") {
+        showErr("joinErr", "Firebase Authentication → Authorized domains listesine muhammedeyyubatas.github.io eklenmeli.");
+      } else {
+        showErr("joinErr", (e && e.message) || "Bağlanılamadı.");
+      }
+    }
+  };
+
+  // ==================== LOBBY, REMATCH, RESIGN, REACTIONS ====================
+  document.getElementById("readyBtn").onclick = async () => {
+    const num = myPlayerNum(); if (!num) return;
+    const ref = doc(db, collectionName(), roomCode);
+    const nextReady = num === 1 ? !roomState.hostReady : !roomState.guestReady;
+    const bothReady = num === 1 ? (nextReady && roomState.guestReady && !!roomState.guestId) : (nextReady && roomState.hostReady);
+    const upd = num === 1 ? { hostReady: nextReady, updatedAt: serverTimestamp() } : { guestReady: nextReady, updatedAt: serverTimestamp() };
+    if (bothReady) { upd.status = "PLAYING"; upd.turnStartedAtMs = Date.now(); }
+    await updateDoc(ref, upd);
+  };
+
+  document.getElementById("rematchBtn").onclick = async () => {
+    const num = myPlayerNum(); if (!num || !roomState || roomState.status !== "FINISHED") return;
+    const ref = doc(db, collectionName(), roomCode);
+    const opReq = num === 1 ? roomState.rematchGuestRequested : roomState.rematchHostRequested;
+    if (opReq) {
+      const initMs = (roomState.timeControlSeconds || 0) * 1000;
+      if (activeGame === "chess") {
+        await updateDoc(ref, {
+          status: "PLAYING", hostIsWhite: !roomState.hostIsWhite, board: CHESS_INITIAL,
+          currentTurn: "W", castling: "KQkq", enPassant: "", halfMoveClock: 0,
+          whiteTimeLeftMs: initMs, blackTimeLeftMs: initMs, turnStartedAtMs: Date.now(),
+          lastMoveFrom: "", lastMoveTo: "", moveCount: 0, winner: 0, winReason: "",
+          rematchHostRequested: false, rematchGuestRequested: false, updatedAt: serverTimestamp()
+        });
+      } else if (activeGame === "dama") {
+        await updateDoc(ref, {
+          status: "PLAYING", hostIsWhite: !roomState.hostIsWhite, board: DAMA_INITIAL,
+          currentTurn: "W", whiteTimeLeftMs: initMs, blackTimeLeftMs: initMs, turnStartedAtMs: Date.now(),
+          lastMoveFrom: "", lastMoveTo: "", moveCount: 0, winner: 0, winReason: "",
+          rematchHostRequested: false, rematchGuestRequested: false, updatedAt: serverTimestamp()
+        });
+      } else {
+        const nextStarter = roomState.startingTurn === 1 ? 2 : 1;
+        await updateDoc(ref, {
+          status: "PLAYING", p1Row: 8, p1Col: 4, p1WallsLeft: 10, p1TimeLeftMs: initMs,
+          p2Row: 0, p2Col: 4, p2WallsLeft: 10, p2TimeLeftMs: initMs,
+          walls: [], currentTurn: nextStarter, startingTurn: nextStarter, turnStartedAtMs: Date.now(),
+          lastMoveType: "NONE", lastMoveDetail: "", moveCount: 0, winner: 0, winReason: "",
+          rematchHostRequested: false, rematchGuestRequested: false, updatedAt: serverTimestamp()
+        });
+      }
+    } else {
+      await updateDoc(ref, num === 1
+        ? { rematchHostRequested: true, updatedAt: serverTimestamp() }
+        : { rematchGuestRequested: true, updatedAt: serverTimestamp() });
+    }
+  };
+
+  document.getElementById("resignBtn").onclick = async () => {
+    const num = myPlayerNum(); if (!num || !roomState || roomState.status !== "PLAYING") return;
+    if (!confirm("Oyundan çekilmek istediğine emin misin?")) return;
+    const ref = doc(db, collectionName(), roomCode);
+    if (activeGame === "chess" || activeGame === "dama") {
+      const winner = myChessColor() === "W" ? 2 : 1;
+      await updateDoc(ref, { status: "FINISHED", winner, winReason: "RESIGN", updatedAt: serverTimestamp() });
+    } else {
+      const winner = num === 1 ? 2 : 1;
+      await updateDoc(ref, { status: "FINISHED", winner, winReason: "RESIGN", updatedAt: serverTimestamp() });
+    }
+  };
+
+  document.getElementById("emojiBar").onclick = async (ev) => {
+    const btn = ev.target.closest("[data-e]"); if (!btn || !roomState) return;
+    await updateDoc(doc(db, collectionName(), roomCode), {
+      lastReactionEmoji: btn.getAttribute("data-e"),
+      lastReactionSender: myName || "İzleyici",
+      lastReactionId: (roomState.lastReactionId || 0) + 1,
+      updatedAt: serverTimestamp()
+    });
+  };
+
+  // ==================== KORIDOR CONTROLS ====================
+  function setKoridorMode(m) {
+    koridorMode = m; pendingWall = null;
+    document.getElementById("confirmRow").classList.add("hidden");
+    document.getElementById("mPawn").classList.toggle("selected", m === "PAWN");
+    document.getElementById("mH").classList.toggle("selected", m === "H");
+    document.getElementById("mV").classList.toggle("selected", m === "V");
+    draw();
+  }
+  document.getElementById("mPawn").onclick = () => setKoridorMode("PAWN");
+  document.getElementById("mH").onclick = () => setKoridorMode("H");
+  document.getElementById("mV").onclick = () => setKoridorMode("V");
+  document.getElementById("cancelWall").onclick = () => { pendingWall = null; document.getElementById("confirmRow").classList.add("hidden"); draw(); };
+
+  document.getElementById("confirmWall").onclick = async () => {
+    const num = myPlayerNum(); if (!pendingWall || !num) return;
+    const v = validateWall(roomState, num, pendingWall);
+    if (!v.ok) return showErr("gameErr", v.msg);
+    const elapsed = roomState.timeControlSeconds > 0 && roomState.turnStartedAtMs > 0 ? Math.max(0, Date.now() - roomState.turnStartedAtMs) : 0;
+    const enc = `${pendingWall.o}:${pendingWall.r}:${pendingWall.c}`;
+    const upd = {
+      walls: (roomState.walls||[]).concat([enc]),
+      currentTurn: num===1?2:1, turnStartedAtMs: Date.now(),
+      lastMoveType: "WALL", lastMoveDetail: `${num}:${enc}`, moveCount: roomState.moveCount + 1,
+      updatedAt: serverTimestamp()
+    };
+    if (num===1) { upd.p1WallsLeft = roomState.p1WallsLeft - 1; upd.p1TimeLeftMs = Math.max(0, roomState.p1TimeLeftMs - elapsed); }
+    else { upd.p2WallsLeft = roomState.p2WallsLeft - 1; upd.p2TimeLeftMs = Math.max(0, roomState.p2TimeLeftMs - elapsed); }
+    setKoridorMode("PAWN");
+    await updateDoc(doc(db, "rooms", roomCode), upd);
+  };
+
+  // ==================== CHESS MOVE EXECUTION ====================
+  async function executeChessMove(m) {
+    const st = roomState;
+    const board = st.board || CHESS_INITIAL;
+    const movingCh = board[m.fr*8 + m.fc];
+    const up = movingCh.toUpperCase();
+    const col = pieceColor(movingCh);
+    const tgtCh = board[m.tr*8 + m.tc];
+    const isEpCapture = up === "P" && m.fc !== m.tc && tgtCh === ".";
+    const nextBoard = applyChessBoard(board, m, st.enPassant);
+
+    let nextCast = st.castling || "";
+    if (up === "K") nextCast = col === "W" ? nextCast.replace(/[KQ]/g, "") : nextCast.replace(/[kq]/g, "");
+    if ((m.fr===7&&m.fc===7)||(m.tr===7&&m.tc===7)) nextCast = nextCast.replace("K", "");
+    if ((m.fr===7&&m.fc===0)||(m.tr===7&&m.tc===0)) nextCast = nextCast.replace("Q", "");
+    if ((m.fr===0&&m.fc===7)||(m.tr===0&&m.tc===7)) nextCast = nextCast.replace("k", "");
+    if ((m.fr===0&&m.fc===0)||(m.tr===0&&m.tc===0)) nextCast = nextCast.replace("q", "");
+
+    const nextEp = (up === "P" && Math.abs(m.tr - m.fr) === 2) ? sqToAlg((m.fr + m.tr)/2, m.fc) : "";
+    const nextHalf = (up === "P" || tgtCh !== "." || isEpCapture) ? 0 : (st.halfMoveClock || 0) + 1;
+    const elapsed = (st.timeControlSeconds > 0 && st.turnStartedAtMs > 0) ? Math.max(0, Date.now() - st.turnStartedAtMs) : 0;
+    const nextWhiteMs = col === "W" ? Math.max(0, (st.whiteTimeLeftMs||0) - elapsed) : (st.whiteTimeLeftMs||0);
+    const nextBlackMs = col === "B" ? Math.max(0, (st.blackTimeLeftMs||0) - elapsed) : (st.blackTimeLeftMs||0);
+    const nextTurn = col === "W" ? "B" : "W";
+
+    const probeState = { board: nextBoard, currentTurn: nextTurn, castling: nextCast, enPassant: nextEp };
+    const oppMoves = getAllChessLegal(probeState);
+    let status = "PLAYING", winner = 0, winReason = "";
+    if (oppMoves.length === 0) {
+      status = "FINISHED";
+      if (isInCheck(nextBoard, nextTurn)) {
+        winner = col === "W" ? 1 : 2;
+        winReason = "CHECKMATE";
+      } else {
+        winner = 3;
+        winReason = "STALEMATE";
+      }
+    } else if (isInsufficientMaterial(nextBoard)) {
+      status = "FINISHED"; winner = 3; winReason = "DRAW_MATERIAL";
+    } else if (nextHalf >= 100) {
+      status = "FINISHED"; winner = 3; winReason = "DRAW_50";
+    }
+
+    chessSelected = null; chessLegalForSel = []; pendingPromoMoves = [];
+    document.getElementById("promoModal").classList.add("hidden");
+
+    await updateDoc(doc(db, "chess_rooms", roomCode), {
+      board: nextBoard, currentTurn: nextTurn, castling: nextCast, enPassant: nextEp,
+      halfMoveClock: nextHalf, whiteTimeLeftMs: nextWhiteMs, blackTimeLeftMs: nextBlackMs,
+      turnStartedAtMs: Date.now(), lastMoveFrom: sqToAlg(m.fr, m.fc), lastMoveTo: sqToAlg(m.tr, m.tc),
+      moveCount: (st.moveCount || 0) + 1, status, winner, winReason, updatedAt: serverTimestamp()
+    });
+  }
+
+  document.getElementById("promoModal").onclick = async (ev) => {
+    const btn = ev.target.closest("[data-promo]");
+    if (!btn) return;
+    const p = btn.getAttribute("data-promo");
+    const chosen = pendingPromoMoves.find(m => m.promo === p) || pendingPromoMoves[0];
+    if (chosen) await executeChessMove(chosen);
+  };
+  document.getElementById("cancelPromoBtn").onclick = () => {
+    pendingPromoMoves = [];
+    document.getElementById("promoModal").classList.add("hidden");
+  };
+
+  // ==================== BOARD CLICK HANDLER ====================
+  document.getElementById("boardCanvas").onclick = async (ev) => {
+    if (!roomState || roomState.status !== "PLAYING") return;
+    const rect = ev.target.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) * (720 / rect.width);
+    const y = (ev.clientY - rect.top) * (720 / rect.height);
+
+    if (activeGame === "chess") {
+      const myCol = myChessColor();
+      if (!myCol || roomState.currentTurn !== myCol) return;
+      const pad = 720*0.036, grid = 720 - pad*2, cell = grid / 8;
+      if (x < pad || y < pad || x >= pad+grid || y >= pad+grid) return;
+      const vc = Math.floor((x - pad) / cell), vr = Math.floor((y - pad) / cell);
+      const flip = myCol === "B";
+      const br = flip ? 7 - vr : vr, bc = flip ? 7 - vc : vc;
+
+      if (chessSelected) {
+        const matches = chessLegalForSel.filter(m => m.tr === br && m.tc === bc);
+        if (matches.length > 0) {
+          if (matches.length > 1 && matches[0].promo) {
+            pendingPromoMoves = matches;
+            document.getElementById("promoModal").classList.remove("hidden");
+          } else {
+            await executeChessMove(matches[0]);
+          }
+          return;
+        }
+        if (chessSelected.r === br && chessSelected.c === bc) {
+          chessSelected = null; chessLegalForSel = []; draw(); return;
+        }
+      }
+
+      const ch = (roomState.board || CHESS_INITIAL)[br*8 + bc];
+      if (pieceColor(ch) === myCol) {
+        chessSelected = { r: br, c: bc };
+        chessLegalForSel = getChessLegalFrom(roomState, br, bc);
+      } else {
+        chessSelected = null; chessLegalForSel = [];
+      }
+      draw();
+      return;
+    }
+
+    if (activeGame === "dama") {
+      const myCol = myChessColor();
+      if (!myCol || roomState.currentTurn !== myCol) return;
+      const pad = 720*0.036, grid = 720 - pad*2, cell = grid / 8;
+      if (x < pad || y < pad || x >= pad+grid || y >= pad+grid) return;
+      const vc = Math.floor((x - pad) / cell), vr = Math.floor((y - pad) / cell);
+      const flip = myCol === "B";
+      const br = flip ? 7 - vr : vr, bc = flip ? 7 - vc : vc;
+
+      async function commitDamaMove(m) {
+        const st = roomState;
+        const elapsed = (st.timeControlSeconds > 0 && st.turnStartedAtMs > 0) ? Math.max(0, Date.now() - st.turnStartedAtMs) : 0;
+        const nextWhiteMs = myCol === "W" ? Math.max(0, (st.whiteTimeLeftMs||0) - elapsed) : (st.whiteTimeLeftMs||0);
+        const nextBlackMs = myCol === "B" ? Math.max(0, (st.blackTimeLeftMs||0) - elapsed) : (st.blackTimeLeftMs||0);
+        const nextTurn = myCol === "W" ? "B" : "W";
+        const nextBoard = m.resultingBoard;
+        const cnt = damaCountPieces(nextBoard);
+        const oppTotal = nextTurn === "W" ? cnt.wTotal : cnt.bTotal;
+        const moverWinner = myCol === "W" ? 1 : 2;
+        let status = "PLAYING", winner = 0, winReason = "";
+        if (oppTotal === 0) { status = "FINISHED"; winner = moverWinner; winReason = "ELIMINATION"; }
+        else if (cnt.wTotal === 1 && cnt.bTotal === 1) { status = "FINISHED"; winner = 3; winReason = "DRAW_ONE_VS_ONE"; }
+        else if (getDamaLegalMoves(nextBoard, nextTurn).length === 0) { status = "FINISHED"; winner = moverWinner; winReason = "BLOCKED"; }
+
+        damaSelected = null; damaLegalTargets = []; damaChainBoard = null; damaChainStepIdx = 0; damaChainCandidates = [];
+        await updateDoc(doc(db, "dama_rooms", roomCode), {
+          board: nextBoard, currentTurn: nextTurn,
+          whiteTimeLeftMs: nextWhiteMs, blackTimeLeftMs: nextBlackMs,
+          turnStartedAtMs: Date.now(), lastMoveFrom: sqToAlg(m.fr, m.fc), lastMoveTo: sqToAlg(m.tr, m.tc),
+          moveCount: (st.moveCount || 0) + 1, status, winner, winReason, updatedAt: serverTimestamp()
+        });
+      }
+
+      if (damaChainStepIdx > 0) {
+        if (!damaLegalTargets.some(tg => tg.r === br && tg.c === bc)) {
+          showErr("gameErr", "Çoklu atlama devam ediyor — işaretli kareye zıpla!");
+          return;
+        }
+        const matching = damaChainCandidates.filter(m => m.steps[damaChainStepIdx] && m.steps[damaChainStepIdx].tr === br && m.steps[damaChainStepIdx].tc === bc);
+        if (!matching.length) return;
+        const first = matching[0];
+        if (damaChainStepIdx + 1 >= first.steps.length) {
+          await commitDamaMove(first);
+        } else {
+          damaChainBoard = damaApplyStep(damaChainBoard, first.steps[damaChainStepIdx]);
+          damaChainStepIdx++;
+          damaSelected = { r: br, c: bc };
+          damaChainCandidates = matching;
+          damaLegalTargets = matching.map(m => ({ r: m.steps[damaChainStepIdx].tr, c: m.steps[damaChainStepIdx].tc }));
+          render(roomState);
+        }
+        return;
+      }
+
+      if (damaSelected && damaLegalTargets.some(tg => tg.r === br && tg.c === bc)) {
+        const matching = damaAllLegal.filter(m => m.fr === damaSelected.r && m.fc === damaSelected.c && m.steps[0].tr === br && m.steps[0].tc === bc);
+        if (matching.length) {
+          const first = matching[0];
+          if (first.steps.length === 1) {
+            await commitDamaMove(first);
+          } else {
+            damaChainBoard = damaApplyStep(roomState.board || DAMA_INITIAL, first.steps[0]);
+            damaChainStepIdx = 1;
+            damaSelected = { r: br, c: bc };
+            damaChainCandidates = matching;
+            damaLegalTargets = matching.map(m => ({ r: m.steps[1].tr, c: m.steps[1].tc }));
+            render(roomState);
+          }
+          return;
+        }
+      }
+
+      if (damaSelected && damaSelected.r === br && damaSelected.c === bc) {
+        damaSelected = null; damaLegalTargets = []; draw(); return;
+      }
+
+      const ch = (roomState.board || DAMA_INITIAL)[br*8 + bc];
+      if (damaPieceColor(ch) === myCol) {
+        const pMoves = damaAllLegal.filter(m => m.fr === br && m.fc === bc);
+        if (pMoves.length) {
+          damaSelected = { r: br, c: bc };
+          damaLegalTargets = pMoves.map(m => ({ r: m.steps[0].tr, c: m.steps[0].tc }));
+        } else if (damaMandatoryCapCount > 0) {
+          showErr("gameErr", `Zorunlu yeme var! En çok taş (${damaMandatoryCapCount}) yiyebilen vurgulu taşı seç.`);
+        } else {
+          damaSelected = null; damaLegalTargets = [];
+        }
+      } else {
+        damaSelected = null; damaLegalTargets = [];
+      }
+      draw();
+      return;
+    }
+
+    // Koridor click handler
+    const num = myPlayerNum();
+    if (roomState.currentTurn !== num) return;
+    const pad = 720*0.045, inner = 720-pad*2, gap = inner*0.022, cell = (inner-gap*8)/9, step = cell+gap;
+    const flip = num === 2;
+    if (koridorMode === "PAWN") {
+      const sc = Math.floor((x-pad)/step), sr = Math.floor((y-pad)/step);
+      if (sr<0||sr>8||sc<0||sc>8) return;
+      const r = flip ? 8-sr : sr, c = flip ? 8-sc : sc;
+      const validMoves = getValidPawnMoves(roomState, num);
+      if (!validMoves.some(m => m.r === r && m.c === c)) return;
+      const elapsed = roomState.timeControlSeconds > 0 && roomState.turnStartedAtMs > 0 ? Math.max(0, Date.now() - roomState.turnStartedAtMs) : 0;
+      const prevR = num === 1 ? roomState.p1Row : roomState.p2Row;
+      const prevC = num === 1 ? roomState.p1Col : roomState.p2Col;
+      const won = (num===1 && r===0) || (num===2 && r===8);
+      const upd = {
+        currentTurn: won ? num : (num===1?2:1), turnStartedAtMs: Date.now(),
+        lastMoveType: "PAWN", lastMoveDetail: `${num}:${prevR},${prevC}->${r},${c}`, moveCount: roomState.moveCount + 1,
+        status: won ? "FINISHED" : "PLAYING", winner: won ? num : 0, winReason: won ? "GOAL" : "",
+        updatedAt: serverTimestamp()
+      };
+      if (num===1) { upd.p1Row = r; upd.p1Col = c; upd.p1TimeLeftMs = Math.max(0, roomState.p1TimeLeftMs - elapsed); }
+      else { upd.p2Row = r; upd.p2Col = c; upd.p2TimeLeftMs = Math.max(0, roomState.p2TimeLeftMs - elapsed); }
+      await updateDoc(doc(db, "rooms", roomCode), upd);
+    } else {
+      const sc = Math.max(0, Math.min(7, Math.round((x-pad-cell)/step)));
+      const sr = Math.max(0, Math.min(7, Math.round((y-pad-cell)/step)));
+      const cand = { o: koridorMode, r: flip?7-sr:sr, c: flip?7-sc:sc };
+      if (pendingWall && pendingWall.r === cand.r && pendingWall.c === cand.c && pendingWall.o === cand.o) {
+        document.getElementById("confirmWall").click();
+        return;
+      }
+      pendingWall = cand;
+      const v = validateWall(roomState, num, pendingWall);
+      document.getElementById("confirmRow").classList.remove("hidden");
+      document.getElementById("confirmWall").disabled = !v.ok;
+      if (!v.ok) showErr("gameErr", v.msg);
+      draw();
+    }
+  };
+
+  setInterval(updateClocks, 250);
+</script>
+</body>
+</html>

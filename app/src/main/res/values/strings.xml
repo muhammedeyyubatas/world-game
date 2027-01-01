@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">WorldGame</string>
+    <string name="app_version_label">Sürüm %1$s</string>
+</resources>

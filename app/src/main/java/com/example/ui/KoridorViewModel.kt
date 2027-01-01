@@ -738,8 +738,7 @@ class KoridorViewModel(
     fun buildCloudShareUrl(roomCode: String): String {
         val cleanCode = roomCode.trim().uppercase()
         if (cleanCode.isBlank()) return ""
-        val effectiveBase = normalizeWebUrl(_uiState.value.prefs.hostedWebBaseUrl)
-            .ifBlank { DEFAULT_CLOUD_WEB_BASE_URL }
+        val effectiveBase = resolveEffectiveWebBaseUrl(_uiState.value.prefs.hostedWebBaseUrl)
         return formatCloudRoomUrl(effectiveBase, cleanCode)
     }
 
@@ -848,11 +847,24 @@ class KoridorViewModel(
     }
 
     companion object {
-        const val DEFAULT_CLOUD_WEB_BASE_URL = "https://muhammedeyyubatas.github.io/Koridor"
+        const val DEFAULT_CLOUD_WEB_BASE_URL = "https://muhammedeyyubatas.github.io/world-game"
+        private const val LEGACY_DELETED_WEB_BASE_URL = "https://muhammedeyyubatas.github.io/koridor"
         private const val CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
         private val ROOM_PARAM_REGEX = Regex("[?&]room=([A-Za-z0-9]{4,10})", RegexOption.IGNORE_CASE)
         private val ROOM_LABEL_REGEX = Regex("(?:Oda\\s*Kodu|KOD)\\s*[:=]?\\s*([A-Za-z0-9]{4,10})", RegexOption.IGNORE_CASE)
         private val PATH_ROOM_REGEX = Regex("/(?:game|room)/([A-Za-z0-9]{4,10})", RegexOption.IGNORE_CASE)
+
+        fun resolveEffectiveWebBaseUrl(raw: String): String {
+            val trimmed = raw.trim().trimEnd('/').take(300)
+            if (trimmed.isBlank()) return DEFAULT_CLOUD_WEB_BASE_URL
+            val normalized = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed
+            else "https://$trimmed"
+            return if (normalized.equals(LEGACY_DELETED_WEB_BASE_URL, ignoreCase = true)) {
+                DEFAULT_CLOUD_WEB_BASE_URL
+            } else {
+                normalized
+            }
+        }
 
         private fun generateRoomCode(): String =
             (1..6).map { CODE_CHARS[Random.nextInt(CODE_CHARS.length)] }.joinToString("")

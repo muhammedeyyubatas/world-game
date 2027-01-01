@@ -413,7 +413,7 @@ fun SettingsScreen(
                         Text("Bulut Tarayıcı Link Adresi", style = MaterialTheme.typography.titleMedium, color = palette.textPrimary)
                     }
                     Text(
-                        "Varsayılan olarak https://muhammedeyyubatas.github.io/Koridor adresi kullanılır. Boş bırakırsan varsayılan adres geçerli olur.",
+                        "Varsayılan olarak ${com.example.ui.KoridorViewModel.DEFAULT_CLOUD_WEB_BASE_URL} adresi kullanılır. Boş bırakırsan varsayılan adres geçerli olur.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.textSecondary
                     )

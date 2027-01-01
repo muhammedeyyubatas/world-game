@@ -720,8 +720,7 @@ class DamaViewModel(
     fun buildCloudShareUrl(roomCode: String): String {
         val cleanCode = roomCode.trim().uppercase()
         if (cleanCode.isBlank()) return ""
-        val effectiveBase = normalizeWebUrl(_uiState.value.prefs.hostedWebBaseUrl)
-            .ifBlank { KoridorViewModel.DEFAULT_CLOUD_WEB_BASE_URL }
+        val effectiveBase = KoridorViewModel.resolveEffectiveWebBaseUrl(_uiState.value.prefs.hostedWebBaseUrl)
         val trimmed = effectiveBase.trim().trimEnd('/')
         return when {
             trimmed.contains("?") -> "$trimmed&game=dama&room=$cleanCode"

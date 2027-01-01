@@ -214,7 +214,7 @@
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import { getFirestore, doc, getDoc, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  import { initializeFirestore, doc, getDoc, getDocFromServer, updateDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
   const FIREBASE_WEB_CONFIG = {
     apiKey: "AIzaSyDwy0uHHb-1NqAjKsrDCwowIsYVuAxcuiM",
@@ -227,7 +227,9 @@
   const CHESS_INITIAL = "rnbqkbnrpppppppp................................PPPPPPPPRNBQKBNR";
   const DAMA_INITIAL = "........bbbbbbbbbbbbbbbb................wwwwwwwwwwwwwwww........";
 
-  const params = new URLSearchParams(location.search);
+  const rawQuery = (location.search || (location.hash.includes("?") ? location.hash.slice(location.hash.indexOf("?")) : ""))
+    .replace(/&amp;/gi, "&");
+  const params = new URLSearchParams(rawQuery);
   const initialRoom = (params.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
   const gameParam = (params.get("game") || "").trim().toLowerCase();
   let activeGame = (gameParam === "chess" || gameParam === "satranc")
@@ -283,7 +285,7 @@
 
   const app = initializeApp(FIREBASE_WEB_CONFIG);
   const auth = getAuth(app);
-  const db = getFirestore(app, DATABASE_ID);
+  const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, DATABASE_ID);
 
   let myUid = "";
   let myName = savedName;
@@ -1354,6 +1356,40 @@
     return finalName;
   }
 
+  function collectionForGame(g) {
+    if (g === "chess") return "chess_rooms";
+    if (g === "dama") return "dama_rooms";
+    return "rooms";
+  }
+
+  async function fetchRoomSnapFresh(colName, code) {
+    const ref = doc(db, colName, code);
+    try {
+      const snap = await getDocFromServer(ref);
+      return { ref, snap };
+    } catch (e) {
+      if (e && e.code === "permission-denied") throw e;
+      const snap = await getDoc(ref);
+      return { ref, snap };
+    }
+  }
+
+  async function findRoomAcrossGames(code) {
+    const order = [activeGame, ...["koridor", "chess", "dama"].filter(g => g !== activeGame)];
+    let lastPermErr = null;
+    for (const g of order) {
+      try {
+        const res = await fetchRoomSnapFresh(collectionForGame(g), code);
+        if (res.snap.exists()) return { game: g, ref: res.ref, snap: res.snap };
+      } catch (e) {
+        if (e && e.code === "permission-denied") lastPermErr = e;
+        else throw e;
+      }
+    }
+    if (lastPermErr) throw lastPermErr;
+    return null;
+  }
+
   async function enterRoomWithUser(user) {
     if (isEnteringRoom) return;
     isEnteringRoom = true;
@@ -1362,13 +1398,19 @@
       myName = resolvePlayerName(user);
       autoJoinStatusEl.textContent = "⏳ Odaya bağlanılıyor...";
       autoJoinStatusEl.classList.remove("hidden");
-      const ref = doc(db, collectionName(), roomCode);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) {
+      const found = await findRoomAcrossGames(roomCode);
+      if (!found) {
         autoJoinStatusEl.classList.add("hidden");
-        return showErr("joinErr", gameLabelTr(activeGame) + " odası bulunamadı veya kapatılmış.");
+        roomInputEl.classList.remove("hidden");
+        gameTabsEl.classList.remove("hidden");
+        return showErr("joinErr", "Oda (" + roomCode + ") bulunamadı veya kapatılmış.");
       }
-      const st = snap.data();
+      if (found.game !== activeGame) {
+        activeGame = found.game;
+        syncGameSelectionUi();
+      }
+      const ref = found.ref;
+      const st = found.snap.data();
       if (st.status === "WAITING" && !st.guestId && st.hostId !== myUid) {
         await updateDoc(ref, { guestId: myUid, guestName: myName, guestReady: false, updatedAt: serverTimestamp() });
       } else if (st.hostId !== myUid && st.guestId !== myUid) {
@@ -1379,6 +1421,8 @@
       unsubscribeRoom = onSnapshot(ref, s => { if (s.exists()) render(s.data()); });
     } catch (e) {
       autoJoinStatusEl.classList.add("hidden");
+      roomInputEl.classList.remove("hidden");
+      gameTabsEl.classList.remove("hidden");
       showErr("joinErr", e.message || "Odaya bağlanılamadı.");
     } finally {
       isEnteringRoom = false;
@@ -1387,16 +1431,17 @@
 
   getRedirectResult(auth).then(async (res) => {
     if (res && res.user) {
-      const pendingRoom = sessionStorage.getItem("koridor_pending_room") || roomCode;
-      const pendingGame = sessionStorage.getItem("koridor_pending_game");
-      const pendingName = sessionStorage.getItem("koridor_pending_name") || "";
-      if (pendingGame) { activeGame = pendingGame; syncGameSelectionUi(); }
-      if (pendingName) nameInputEl.value = pendingName;
-      if (pendingRoom && pendingRoom.length >= 4) {
-        roomCode = pendingRoom;
-        sessionStorage.removeItem("koridor_pending_room");
-        sessionStorage.removeItem("koridor_pending_game");
-        sessionStorage.removeItem("koridor_pending_name");
+      const storedRoom = sessionStorage.getItem("koridor_pending_room") || "";
+      const storedGame = sessionStorage.getItem("koridor_pending_game") || "";
+      const storedName = sessionStorage.getItem("koridor_pending_name") || "";
+      sessionStorage.removeItem("koridor_pending_room");
+      sessionStorage.removeItem("koridor_pending_game");
+      sessionStorage.removeItem("koridor_pending_name");
+      const targetRoom = initialRoom.length >= 4 ? initialRoom : (storedRoom || roomCode);
+      if (!gameParam && storedGame) { activeGame = storedGame; syncGameSelectionUi(); }
+      if (storedName && !nameInputEl.value.trim()) nameInputEl.value = storedName;
+      if (targetRoom && targetRoom.length >= 4) {
+        roomCode = targetRoom;
         await enterRoomWithUser(res.user);
       }
     }
@@ -1412,7 +1457,8 @@
   });
 
   document.getElementById("joinBtn").onclick = async () => {
-    roomCode = (initialRoom.length >= 4 ? initialRoom : roomInputEl.value).trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const typedRoom = roomInputEl.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    roomCode = typedRoom.length >= 4 ? typedRoom : initialRoom;
     if (roomCode.length < 4) return showErr("joinErr", "Lütfen geçerli bir oda kodu gir.");
     const typedName = nameInputEl.value.trim().slice(0, 24);
     if (typedName) localStorage.setItem("koridor_cloud_name", typedName);
